@@ -18,6 +18,12 @@ References:
 - [risk-checklist.md](test-coverage-and-test-quality-auditor/references/risk-checklist.md)
 - [test-quality-taxonomy.md](test-coverage-and-test-quality-auditor/references/test-quality-taxonomy.md)
 
+## notion-week-log
+
+[SKILL.md](notion-week-log/SKILL.md) - Turns a detailed weekly-log file plus any extra notes into a short, plain-spoken Notion week log that follows a fixed [template](notion-week-log/template.md) and my own note-taking tone. The source log path is passed as an argument. It also reads a personal tone reference from a path on my machine, which needs adjusting anywhere else.
+
+Invoke with `/notion-week-log <path to weekly-log-*.md> [extra notes]`.
+
 ## mba-fullcycle-desafios
 
 [README](mba-fullcycle-desafios/README.md) - A group of four skills, written in Portuguese, for working through the MBA Full Cycle technical challenges with a focus on learning. They run in this order:

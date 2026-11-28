@@ -1,7 +1,7 @@
 ---
 name: notion-week-log
-description: Turns a detailed weekly-log file (weekly-log-<start>-to-<end>.md) plus any extra notes into a short, plain-spoken Notion week log in the user's fixed template and personal note-taking tone. Use whenever the user asks for their Notion week log, weekly work log, weekly notes, or to "summarise the week" for their work page, even if they don't name the file or the template.
-argument-hint: "[path to weekly-log-*.md] [extra notes]"
+description: Turns a detailed weekly-log file (weekly-log-<start>-to-<end>.md) plus any extra notes into a short, plain-spoken Notion week log in the user's fixed template and personal note-taking tone. Use whenever the user asks for their Notion week log, weekly work log, weekly notes, or to "summarise the week" for their work page, even if they don't name the file or the template (the skill asks for the file path when it is missing).
+argument-hint: "<path to weekly-log-*.md> [extra notes]"
 ---
 # Notion week log
 
@@ -9,7 +9,7 @@ The user keeps a detailed, technical log of the week in `weekly-log-<start>-to-<
 
 ## Inputs
 
-1. **Source log**: the path in the arguments. If none is given, use the newest `weekly-log-*-to-*.md` in `E:\dev\prompts\experiments\weekly-log\`. Say which file you picked.
+1. **Source log**: the path in the arguments. There is no default folder: if no path is given, ask the user for the `weekly-log-*-to-*.md` file before doing anything else, and do not go looking for one on disk. If the path is a folder, use the newest `weekly-log-*-to-*.md` in it and say which file you picked.
 2. **Extra notes** (optional): anything else in the arguments. Treat it as additional facts for the week. It wins over the source log if they disagree.
 3. **Tone reference**: read `E:\dev\projetos\cv\gleison\farewell and my notes\my notes 2026.md` every run, at least the entries from the last few months. It is the only reliable guide to how the user writes. It lives outside this repo and is personal, so never copy text from it into the output or into this skill.
 4. **Template**: [template.md](template.md). The headings, their order and the question lines under them are fixed because they mirror the Notion page. Do not rename, reorder, add or drop any.
