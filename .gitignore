@@ -1,0 +1,21 @@
+# Claude Code local settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temp files
+*.log
+*.tmp
+
+# folders
+anthropics-repo/
