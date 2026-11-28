@@ -1,6 +1,6 @@
 # Skills
 
-Claude Code skills. Each skill lives in its own folder with a `SKILL.md` and optional reference files.
+Claude Code skills. Each skill lives in its own folder with a `SKILL.md` and optional scripts, references and assets. See the [root README](../README.md#using-a-skill-from-this-repository) for how to link a skill into Claude Code.
 
 ## generate-layered-test-guide
 
@@ -17,3 +17,12 @@ References:
 - [recommendation-formats.md](test-coverage-and-test-quality-auditor/references/recommendation-formats.md)
 - [risk-checklist.md](test-coverage-and-test-quality-auditor/references/risk-checklist.md)
 - [test-quality-taxonomy.md](test-coverage-and-test-quality-auditor/references/test-quality-taxonomy.md)
+
+## mba-fullcycle-desafios
+
+[README](mba-fullcycle-desafios/README.md) - A group of four skills, written in Portuguese, for working through the MBA Full Cycle technical challenges with a focus on learning. They run in this order:
+
+- [desafio-enunciado](mba-fullcycle-desafios/desafio-enunciado/SKILL.md) - Converts the challenge page (HTML) into a faithful `EXERCICIO.md` and checks it against the HTML and the PDF. The conversion and the check are bundled scripts.
+- [desafio-plano](mba-fullcycle-desafios/desafio-plano/SKILL.md) - Reads `EXERCICIO.md` and the starter repository and writes `PLANO.md` (small, learning-oriented stages) and the challenge's `CLAUDE.md`.
+- [desafio-execucao](mba-fullcycle-desafios/desafio-execucao/SKILL.md) - Runs the plan one stage at a time: explain, prepare the validation, implement, validate, record.
+- [desafio-scripts](mba-fullcycle-desafios/desafio-scripts/SKILL.md) - Writes the per-stage validation scripts incrementally, before each stage is implemented. Called by `desafio-execucao`.

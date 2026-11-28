@@ -1,0 +1,64 @@
+# Estrutura do CLAUDE.md do exercício
+
+Um arquivo curto que serve a qualquer sessão nova de trabalho no clone do
+desafio. Inclua só o que o agente não inferiria com facilidade do código ou do
+enunciado; o que está no `PLANO.md` é referenciado, não repetido.
+
+```markdown
+# Contexto
+- Nome do desafio e módulo.
+- Objetivo de aprendizagem (o que o desafio avalia, em uma ou duas frases).
+- Referência principal: EXERCICIO.md (fonte da verdade).
+- Plano de execução: PLANO.md (siga a etapa em que o usuário está).
+
+# Organização
+- Material pessoal e documentos de estudo ficam na raiz do exercício.
+- Nomes fixos: CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md.
+- Scripts de validação em scripts/; progresso das validações em .testes/.
+- Nada disso é commitado (está em .git/info/exclude), salvo exigência explícita do
+  enunciado.
+- Arquivos e pastas do starter que não podem ser alterados (lista exata).
+
+# Comandos
+- Instalar dependências.
+- Rodar a aplicação.
+- Rodar os testes.
+- Rodar o validador oficial, se existir.
+- Validar a etapa atual: python3 scripts/validar_etapas.py
+- Rodar o avaliador local: python3 scripts/avaliador.py (existe a partir da
+  última etapa)
+
+# Decisões já tomadas
+- Stack, versões e ferramentas (com a fonte).
+- Ambiente (ex.: tudo no WSL).
+- Estratégia de testes.
+- Decisões de arquitetura já fechadas. As que são objeto do exercício ficam em
+  aberto até a etapa correspondente: não decida por ele.
+
+# Regras não negociáveis
+- As restrições do enunciado, copiadas fielmente.
+- Não alterar arquivos proibidos.
+- Não inventar requisitos; em dúvida, consultar o EXERCICIO.md e perguntar.
+- Implementar só o escopo da etapa atual e não pular a validação.
+- Ao começar uma etapa, escrever primeiro a verificação dela (skill
+  desafio-scripts) e só depois implementar; não afrouxar a verificação para passar.
+- O objetivo é aprender: explique o porquê; não entregue pronto o que o plano
+  manda o usuário descobrir, medir ou decidir.
+- Não fazer commit sem pedido explícito; Conventional Commits quando pedido.
+
+# Situação atual
+- Etapa atual.
+- Última validação bem-sucedida.
+- Próximo passo.
+- Pendências ou riscos conhecidos (inclusive o estado dos scripts de validação).
+```
+
+Observações:
+
+- Os comandos são os reais do starter e das decisões tomadas (nomes de serviço,
+  portas, gerenciador de dependências). Se um comando ainda depende de uma decisão
+  pendente ou de algo que o aluno só vai criar numa etapa futura (a suíte de
+  testes, uma ferramenta própria), escreva "a definir na etapa N" em vez de
+  inventar o comando.
+- "Situação atual" é a única seção que muda com frequência; mantenha-a no fim para
+  ser fácil de atualizar ao fechar cada etapa.
