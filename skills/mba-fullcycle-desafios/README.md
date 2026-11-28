@@ -32,7 +32,7 @@ O Claude Code carrega skills pessoais de `~/.claude/skills/<nome>/`. Para editar
 WSL ou Linux (ajuste o caminho do repositório):
 
 ```bash
-for s in desafio-enunciado desafio-plano desafio-execucao desafio-scripts; do ln -s "/mnt/e/dev/prompts/skills/mba-fullcycle-desafios/$s" "$HOME/.claude/skills/$s"; done
+for s in desafio-enunciado desafio-plano desafio-execucao desafio-scripts; do ln -s "$HOME/dev/prompts/skills/mba-fullcycle-desafios/$s" "$HOME/.claude/skills/$s"; done
 ```
 
 Windows, num PowerShell de administrador (ou com o Modo de Desenvolvedor ligado):
@@ -41,7 +41,7 @@ Windows, num PowerShell de administrador (ou com o Modo de Desenvolvedor ligado)
 'desafio-enunciado','desafio-plano','desafio-execucao','desafio-scripts' | ForEach-Object { New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.claude\skills\$_" -Target "E:\dev\prompts\skills\mba-fullcycle-desafios\$_" }
 ```
 
-Windows e WSL têm pastas `~/.claude` separadas: os desafios são executados no WSL, então os links precisam existir lá; os do Windows servem para rodar `desafio-enunciado` e `desafio-plano` fora do WSL. O link guarda o caminho completo: se a pasta mudar de lugar, apague o link e crie de novo. Se uma edição não aparecer numa sessão aberta, use `/reload-skills`.
+Windows e WSL têm pastas `~/.claude` separadas: os desafios são executados no WSL, então os links precisam existir lá; os do Windows servem para rodar `desafio-enunciado` e `desafio-plano` fora do WSL. Os exemplos acima supõem um clone do repositório em cada lado (`~/dev/prompts` no WSL e `E:\dev\prompts` no Windows): nesse arranjo, uma edição numa skill só chega ao outro lado depois de commit, push e `git pull`. O link guarda o caminho completo: se a pasta mudar de lugar, apague o link e crie de novo. Se uma edição não aparecer numa sessão aberta, use `/reload-skills`.
 
 ## Estado
 
