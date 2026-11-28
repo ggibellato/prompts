@@ -1,10 +1,11 @@
 # Base Prompts
 
-Foundational prompt components that define core behaviors and discovery processes for AI-assisted development.
+Foundational prompt components for an AI-assisted development workflow: behavior rules, architecture rules, a discovery process, role prompts and subagent prompts. They were written for the Financial project and are meant to be combined by a master prompt such as [prompt-example.md](../../../prompt-example.md).
 
 ## Core Guidelines
 
 - **[behaviour.md](behaviour.md)** - Core behavior rules for AI collaboration, including execution model, checkpoint protocol, and repository constraints
+- **[architecture.md](architecture.md)** - Architectural rules of the Financial project that every change must follow
 - **[discovery-phase.md](discovery-phase.md)** - Systematic process for analyzing existing codebase patterns before implementing new features
 
 ## Role-Specific Prompts
