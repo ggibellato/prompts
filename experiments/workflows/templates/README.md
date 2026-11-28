@@ -1,6 +1,6 @@
 # Prompt Templates
 
-This folder contains various prompt templates for different AI agent architectures.
+This folder contains prompt templates for different AI agent architectures. `specilist.md` is a filled-in template; `orchestrator.md` and `workflow.md` are skeletons that hold only the section headings to fill in.
 
 ## Available Templates
 
