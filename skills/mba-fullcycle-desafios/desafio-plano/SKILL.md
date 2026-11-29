@@ -133,10 +133,19 @@ pontos que mais pesam na qualidade:
   um item em duas etapas quando ele junta responsabilidades diferentes; o fim
   cobre README, fluxo do avaliador e entrega (em uma etapa ou em duas, se o README
   for grande).
-- **Etapa 0 é leitura; a prática começa depois do setup.** Se o primeiro item da
-  ordem sugerida do enunciado já manda subir o ambiente ou chamar algo, ele vira a
+- **Etapa 0 é leitura, já dentro do clone; a prática começa depois do setup.** A
+  Etapa 0 abre com o mínimo para ter o starter local: fork, clone, cópia do
+  material pessoal, `.git/info/exclude` e `NOTAS.md` (ver "Regras da Etapa 0" em
+  `references/estrutura-plano.md`). O resto do setup (ferramentas, dependências,
+  `.gitignore`, base de `scripts/`) fica na Etapa 1. Se o primeiro item da ordem
+  sugerida do enunciado já manda subir o ambiente ou chamar algo, ele vira a
   primeira etapa depois do setup (um "reconhecimento"), e a Etapa 0 fica com o
-  que dá para entender lendo o enunciado e o repositório base no navegador.
+  que dá para entender lendo o enunciado e o starter clonado.
+- **O rascunho da Etapa 0 é extração, não descoberta.** Tabelas de features,
+  exigências de cada marco, lista de protegidos e fluxo do avaliador saem do
+  enunciado: o plano diz que o agente os monta no `NOTAS.md` com a seção de
+  origem e o aluno revisa. O que o enunciado trata como pista ou decisão continua
+  com o aluno.
 - **Documentos que nascem cedo.** Quando um marco intermediário (uma tag, por
   exemplo) já exige um pedaço do README ou de um ADR, a etapa que produz o fato
   escreve o rascunho daquela seção, e as etapas finais só fecham e conferem.

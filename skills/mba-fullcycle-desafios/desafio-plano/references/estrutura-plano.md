@@ -48,17 +48,23 @@ O ciclo de cada etapa:
 Explique em duas ou três linhas o papel de `scripts/validar_etapas.py` (a base
 nasce na Etapa 1; cada `etapa_N` é escrito ao começar a etapa N) e de
 `scripts/avaliador.py` (montado na última etapa), e que os comandos manuais de
-cada etapa valem mesmo sem eles. A Etapa 0 é só leitura e acontece antes de o
-clone existir: a verificação automática dela roda junto com a da Etapa 1.
+cada etapa valem mesmo sem eles. A Etapa 0 é leitura feita já no clone (ela abre
+com fork, clone e cópia do material), mas os scripts só nascem na Etapa 1: a
+verificação automática dela roda junto com a da Etapa 1.
+
+Diga também o papel do `NOTAS.md`: é o diário de progresso (uma tabela de
+progresso por etapa no topo e, por etapa, o que foi feito, conceitos, decisões e
+o porquê, problemas e soluções, respostas do 👀).
 
 ## Mapa de etapas
 
 Uma tabela `# | Etapa | Conceito principal | Critérios que passam a valer`.
 
-- **Etapa 0**: entender o contrato, os dados, as regras de negócio e o fluxo do
-  avaliador. Só leitura.
-- **Etapa 1**: setup do ambiente, fork e clone do starter, dependências e
-  organização dos arquivos pessoais.
+- **Etapa 0**: fork e clone do starter com o material pessoal no lugar e, então,
+  entender o contrato, os dados, as regras de negócio e o fluxo do avaliador.
+  Fora o preparo do clone, só leitura.
+- **Etapa 1**: setup do ambiente (versões das ferramentas, dependências,
+  `.gitignore`, base de `scripts/`).
 - **Etapas seguintes**: implementação incremental, na "Ordem de execução sugerida"
   do enunciado quando ela existir.
 - **Etapa final**: fluxo completo do avaliador (é aqui que `scripts/avaliador.py`
@@ -107,22 +113,41 @@ Use exatamente esta estrutura:
 ```
 
 Os passos dizem o que fazer e onde, sem trazer o código pronto nem o resultado de
-um experimento. As perguntas do 👀 são perguntas de verdade, sem a resposta ao lado.
+um experimento. As perguntas do 👀 são perguntas de verdade, sem a resposta ao lado
+no plano. Na execução, as de compreensão (respondíveis lendo o enunciado) são
+respondidas no `NOTAS.md` com a citação, para o aluno revisar; as que dependem de
+descoberta ou decisão ficam para ele.
+
+## Regras da Etapa 0
+
+A Etapa 0 começa preparando o clone, para que a leitura do starter seja local:
+
+- fazer o fork público e clonar o starter. Local padrão: uma subpasta da pasta do
+  desafio no ambiente de trabalho (no WSL, o espelho em `~/dev/...` da pasta do
+  Windows), com o nome do repositório. Com o `gh` autenticado:
+  `gh repo fork <starter> --clone --default-branch-only` rodado na pasta do
+  desafio (deixa `origin` = fork e `upstream` = starter). Trabalhar na `main`;
+- conferir o hash do commit (`git log -1 --format=%H`) contra o anotado no plano;
+- copiar para a raiz do clone, a partir da pasta do exercício (escreva o caminho
+  completo de origem; se o aluno trabalha no WSL e a pasta está no Windows, na
+  forma `/mnt/<letra>/...`): `CLAUDE.md`, `EXERCICIO.md` e `PLANO.md`. Conferir
+  com `file` que não vieram com CRLF (se vierem, converter). Dali em diante vale
+  a cópia do clone;
+- acrescentar ao `.git/info/exclude`: `CLAUDE.md`, `EXERCICIO.md`, `PLANO.md`,
+  `NOTAS.md` e `scripts/` (material pessoal fica fora do Git sem mexer no
+  `.gitignore` avaliado). Ao fim, `git status --short` fica vazio de propósito: o
+  `exclude` mora em `.git/` e não é versionado;
+- criar `NOTAS.md` na raiz do clone (diário de progresso) e montar nele o
+  rascunho da etapa;
+- depois disso, a leitura: enunciado inteiro e os arquivos do starter, no clone.
 
 ## Regras da Etapa 1
 
 A Etapa 1 inclui obrigatoriamente:
 
-- fazer o fork e clonar o starter indicado pelo enunciado;
-- copiar para a raiz do clone, a partir da pasta do exercício (escreva o caminho
-  completo de origem; se o aluno trabalha no WSL e a pasta está no Windows, na
-  forma `/mnt/<letra>/...`): `CLAUDE.md`, `EXERCICIO.md` e `PLANO.md`;
+- anotar no `NOTAS.md` as versões das ferramentas do ambiente;
 - montar a base de `scripts/` no clone com a skill `desafio-scripts` (modo
   preparar) e rodar a validação das Etapas 0 e 1;
-- criar `NOTAS.md` na raiz do clone;
-- acrescentar ao `.git/info/exclude`: `CLAUDE.md`, `EXERCICIO.md`, `PLANO.md`,
-  `NOTAS.md` e `scripts/` (material pessoal fica fora do Git sem mexer no
-  `.gitignore` avaliado);
 - acrescentar `.testes/` ao `.gitignore` (e pastas geradas pelas ferramentas
   escolhidas, como `.venv/`, se o starter não as ignorar). A diferença é
   proposital: o que é só do aluno vai no `exclude`; o que qualquer pessoa que rode
