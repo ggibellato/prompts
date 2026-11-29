@@ -45,8 +45,10 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
 - Implementar só o escopo da etapa atual e não pular a validação.
 - Ao começar uma etapa, escrever primeiro a verificação dela (skill
   desafio-scripts) e só depois implementar; não afrouxar a verificação para passar.
-- O objetivo é aprender: explique o porquê; não entregue pronto o que o plano
-  manda o usuário descobrir, medir ou decidir.
+- O objetivo é aprender acompanhando: passos pequenos, cada um com o que e o
+  porquê (linha do EXERCICIO.md); experimentos rodados junto e explicados; nas
+  decisões que o enunciado reserva ao usuário, opções + trade-offs +
+  recomendação, e ele escolhe. Sem questionário nem esqueleto para preencher.
 - Não fazer commit sem pedido explícito; Conventional Commits quando pedido.
 
 # Situação atual
