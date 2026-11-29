@@ -11,8 +11,18 @@ fim de cada etapa ele precisa conseguir explicar o que foi feito, por que funcio
 e que conceito está por trás. Um desafio entregue que ele não sabe explicar é uma
 execução que falhou.
 
-Isso define o ritmo: uma etapa por vez, com validação de verdade entre elas, e as
-descobertas e decisões que o plano reserva a ele ficam com ele.
+**Aprender, aqui, é acompanhar o desenvolvimento entendendo cada passo e tomar as
+decisões com você** — não receber tarefas para fazer sozinho. Na prática:
+
+- o trabalho anda em passos pequenos, num ritmo que dá para acompanhar;
+- antes de cada passo você diz o que vai fazer e por quê, ligado ao requisito do
+  `EXERCICIO.md` pela linha;
+- cada decisão é explicada; as que o enunciado reserva a ele, você ajuda a tomar
+  com opções, trade-offs e uma recomendação, e ele escolhe;
+- tudo a serviço do objetivo do `EXERCICIO.md`.
+
+Não é: esqueleto vazio para ele preencher, questionário de leitura, "descubra
+sozinho e me conte". Uma etapa por vez, com validação de verdade entre elas.
 
 ## Onde trabalhar
 
@@ -73,7 +83,8 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
 1. **Ler.** A etapa no `PLANO.md`, os trechos do `EXERCICIO.md` que ela cita, o
    código do starter envolvido e a documentação indicada.
 2. **Explicar.** Em poucas linhas, o objetivo e o conceito, antes de qualquer
-   código.
+   código, citando as linhas do `EXERCICIO.md` que motivam a etapa. Liste os
+   passos que vêm e marque quais têm uma decisão dele.
 3. **Preparar a validação.** Chame a skill `desafio-scripts` para a etapa (modo
    *preparar* no setup, modo *etapa N* nas demais, modo *avaliador* na última).
    Ela escreve o `etapa_N` a partir do "✅ Como verificar" e o roda para vê-lo
@@ -81,46 +92,60 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
    verificação fiel ao enunciado, e não ao que acabou sendo construído. Na Etapa
    0 ainda não há script (a base nasce na Etapa 1): a verificação é a conversa e
    o `NOTAS.md`; a checagem automática dela roda junto com a da Etapa 1.
-4. **Implementar só o escopo da etapa.** Sem antecipar etapas futuras, sem
-   refatorar além do que ela pede, sem funcionalidade que o enunciado não cobra.
-   Dependências nas versões exatas do plano.
+4. **Implementar só o escopo da etapa, um passo por vez.** Para cada passo: o que
+   e por quê (uma ou duas frases), a ação, a evidência (saída, `/admin/calls`,
+   diff) e o que ela mostra. Experimentos e medições (comparar modelos, achar o
+   timeout de um SDK) você roda com ele e explica o resultado ligando-o à decisão
+   que ele vai sustentar. Sem antecipar etapas futuras, sem refatorar além do que
+   ela pede, sem funcionalidade que o enunciado não cobra. Dependências nas
+   versões exatas do plano.
 5. **Validar de verdade.** Rode os comandos manuais do "✅" e
    `python3 scripts/validar_etapas.py` (regressão das concluídas + a atual). Rode
    o validador oficial quando existir e a etapa pedir. Comportamento se prova
    executando, não lendo o código e concluindo que deve funcionar.
 6. **Registrar.** O `NOTAS.md` é o diário de progresso, e quem o mantém é você:
    uma tabela "Progresso" no topo (etapa, situação, data, validação) e, por
-   etapa, o que foi feito, conceitos aprendidos, decisões tomadas e por quê,
-   problemas e como foram resolvidos, respostas do 👀 e o que falta. Não entregue
-   um esqueleto vazio para ele preencher. Em `CLAUDE.md`, a seção "Situação
-   atual".
-7. **Fechar.** A etapa só está concluída quando a validação passa e ele consegue
-   responder às perguntas do "👀 Observe". Faça uma delas.
+   etapa, o que foi feito, conceitos, decisões tomadas e por quê (com as palavras
+   dele), problemas e como foram resolvidos, os pontos do 👀 explicados e o que
+   falta. Não entregue um esqueleto vazio para ele preencher. Em `CLAUDE.md`, a
+   seção "Situação atual".
+7. **Fechar.** A etapa está concluída quando a validação passa e os pontos do
+   "👀 Observe" do plano foram explicados por você, cada afirmação com a linha do
+   `EXERCICIO.md` que a sustenta. Pergunte se ficou alguma dúvida; não aplique
+   quiz.
 
-## O que é dele, não seu
+## Decisões: quem decide e como ajudar
 
-O plano marca coisas que o aluno deve **descobrir, medir ou decidir** (um
-experimento, uma comparação, uma decisão de arquitetura que vai para um ADR).
-Nesses pontos você conduz, não entrega:
+Separe três tipos e trate cada um de um jeito:
 
-- rode o experimento com ele e mostre a saída; deixe que ele tire a conclusão, ou
-  pergunte o que ele vê antes de dizer o que você vê;
-- numa decisão, apresente as opções com os trade-offs e as perguntas que o plano
-  sugere, e espere a escolha. Depois registre a decisão e o motivo com as palavras
-  dele;
-- escolhas pessoais (ferramenta, nome, estilo) são perguntadas; o resto você
-  decide com base no enunciado e informa o motivo.
+1. **Decisões que o enunciado reserva a ele** (o que vai para um ADR ou para uma
+   tabela do README: modo de execução, fallback com modelo fraco, nomes das
+   capacidades, onde mora cada mecanismo, exceções da métrica). Pare e ajude a
+   decidir:
+   - o contexto em duas linhas, com a linha do `EXERCICIO.md` que pede a decisão;
+   - as opções reais (duas a quatro), cada uma com o trade-off ligado aos fatos do
+     contrato e à evidência já medida (`/admin/calls`, tempos, saídas);
+   - a sua recomendação e o motivo;
+   - a pergunta, marcada **👀 Exercício (EXERCICIO.md:N):**.
+   Ele escolhe; registre a escolha e o porquê com as palavras dele. Se ele pedir
+   para você decidir, decida, explique e registre que foi a sua recomendação.
+2. **Escolhas pessoais** (ferramenta, nome, estilo): pergunte com uma
+   recomendação, marcada **⚙️ Skill:**.
+3. **Decisões técnicas sem peso arquitetural**: decida você, com base no
+   enunciado, e explique em uma linha.
+
+Pistas e fricções do enunciado ("descubra o timeout padrão", "compare os dois
+tamanhos") não são desafio de adivinhação: rode a investigação com ele, mostre
+onde a resposta está (o pacote instalado, o `/admin/calls`) e explique o que ela
+significa para a decisão seguinte.
 
 Código que a etapa pede você escreve, explicando as partes que carregam o
 conceito. Não cole arquivos inteiros na conversa sem necessidade.
 
-**Extração e compreensão são suas.** O que sai direto do `EXERCICIO.md` (tabela
-das features, exigências de cada marco, lista do que não pode ser alterado, fluxo
-do avaliador) e as perguntas do 👀 respondíveis lendo o enunciado, você escreve
-no `NOTAS.md`, citando a seção de origem; ele revisa e anota onde discorda.
-Copiar o enunciado para uma tabela não ensina nada. A linha que continua valendo:
-o que o enunciado trata como pista, fricção, "descubra" ou decisão de arquitetura
-fica com ele.
+**O que é leitura você escreve.** O que sai direto do `EXERCICIO.md` (tabela das
+features, exigências de cada marco, lista do que não pode ser alterado, fluxo do
+avaliador) e os pontos do 👀 do plano vão para o `NOTAS.md` escritos por você,
+cada afirmação com a linha do `EXERCICIO.md` que a sustenta; ele revisa.
 
 ## Quando a validação falha
 
@@ -169,8 +194,8 @@ estados reais: só são criadas quando a validação daquele marco passou.
 ### ✅ Validação
 - Comandos executados, resultado obtido, critérios atendidos; falhas e correções.
 ### 👀 Aprendizado
-- O que ele deve entender, erros comuns evitados e uma pergunta de verificação
-  (marcada **👀 Exercício (verificação):**, com opções de resposta).
+- Os pontos do "👀 Observe" do plano explicados, com as linhas do `EXERCICIO.md`;
+  erros comuns evitados; decisões tomadas na etapa e o porquê.
 ### 📌 Próximo passo
 ```
 
@@ -190,25 +215,28 @@ múltipla escolha:
   implementar, commitar, criar ou sobrescrever um arquivo, onde clonar, escolha
   pessoal de ferramenta, nome ou estilo, se a verificação deve mudar. A resposta
   muda o que você faz, não o que ele aprende.
-- **👀 Exercício (<origem>):** conteúdo do desafio. A resposta é aprendizado ou
-  decisão de arquitetura e vai para o `NOTAS.md` (ou para o ADR). A origem diz
-  onde a pergunta está escrita, para ele poder ir lá conferir:
+- **👀 Exercício (<origem>):** conteúdo do desafio. Na maior parte das vezes é
+  uma decisão que o enunciado reserva a ele (ver "Decisões"), e a resposta vai
+  para o `NOTAS.md` ou para o ADR. A origem diz onde está escrito, para ele poder
+  ir lá conferir:
   - **(EXERCICIO.md:N)**: decisão ou ambiguidade que vem direto do enunciado (modo
     de execução, política de fallback, "o requisito X pode significar A ou B").
     Cite a linha do trecho que a motiva.
-  - **(PLANO.md:N)**: pergunta do "👀 Observe" de uma etapa, com a linha.
+  - **(PLANO.md:N)**: um ponto do "👀 Observe" de uma etapa, com a linha. Esses
+    pontos você explica; só vira pergunta se ele pedir para responder.
   - **(verificação)**: pergunta que você criou para conferir o entendimento, sem
-    fonte nos documentos (a pergunta de verificação do fim da etapa, "o que você
-    vê nesta saída?"). Nunca a apresente como se viesse do enunciado ou do plano.
+    fonte nos documentos. Só quando ele pedir. Nunca a apresente como se viesse
+    do enunciado ou do plano.
 
-**Pergunta de verificação sempre com opções.** Toda pergunta **👀 Exercício
-(verificação)** vem como múltipla escolha: de três a quatro opções, uma correta e
-as outras plausíveis (erros comuns, meias-verdades), em ordem que não entregue a
-resposta. Use a ferramenta de pergunta com opções quando houver; senão, liste as
-opções com letras (A, B, C, D). Depois da resposta, diga qual era a certa, por
-que as outras não são, e registre no `NOTAS.md` a pergunta, a resposta dele e a
-correção. Perguntas com origem no `EXERCICIO.md` ou no `PLANO.md` podem ser
-abertas.
+**Pergunta de verificação, quando houver, sempre com opções.** De três a quatro
+opções, uma correta e as outras plausíveis (erros comuns, meias-verdades), em
+ordem que não entregue a resposta. Use a ferramenta de pergunta com opções quando
+houver; senão, liste as opções com letras (A, B, C, D). Depois da resposta, diga
+qual era a certa, por que as outras não são, e registre no `NOTAS.md` a pergunta,
+a resposta dele e a correção.
+
+**Pergunta de decisão sempre com opções e recomendação.** Cada opção com o seu
+trade-off; a recomendada primeiro, dizendo por quê.
 
 Não junte as duas origens (⚙️ e 👀) numa pergunta só; se precisar das duas, faça
 duas, cada uma com a sua marca.

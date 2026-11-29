@@ -109,14 +109,15 @@ Use exatamente esta estrutura:
 
 👀 Observe
 - Pontos de aprendizagem, erros comuns, trade-offs.
-- Perguntas que o aluno deve conseguir responder ao fim da etapa.
+- O que o aluno deve ter entendido ao fim da etapa, em forma de pergunta-guia.
+- Decisões da etapa: opções, trade-offs e a evidência que vai sustentá-las.
 ```
 
 Os passos dizem o que fazer e onde, sem trazer o código pronto nem o resultado de
-um experimento. As perguntas do 👀 são perguntas de verdade, sem a resposta ao lado
-no plano. Na execução, as de compreensão (respondíveis lendo o enunciado) são
-respondidas no `NOTAS.md` com a citação, para o aluno revisar; as que dependem de
-descoberta ou decisão ficam para ele.
+um experimento. As perguntas-guia do 👀 ficam sem a resposta no plano (a resposta
+depende do que for medido), mas não são questionário: na execução, o agente as
+explica no `NOTAS.md`, cada afirmação com a linha do `EXERCICIO.md`, e as decisões
+são tomadas com o aluno, com opções e recomendação.
 
 ## Regras da Etapa 0
 

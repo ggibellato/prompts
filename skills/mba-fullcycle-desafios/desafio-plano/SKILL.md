@@ -5,8 +5,10 @@ description: A partir do EXERCICIO.md de um desafio do MBA Full Cycle, escreve o
 
 # Plano de estudo de um desafio (PLANO.md + CLAUDE.md)
 
-O aluno vai implementar o desafio sozinho, etapa por etapa, com um agente ao lado.
-O objetivo não é só entregar: é **aprender os conceitos** que o desafio cobra. O
+O aluno vai implementar o desafio etapa por etapa, com um agente ao lado que
+conduz em passos pequenos, explica cada decisão e o ajuda a tomar as que são dele
+(skill `desafio-execucao`). O objetivo não é só entregar: é **aprender os
+conceitos** que o desafio cobra, acompanhando o desenvolvimento. O
 `PLANO.md` é o roteiro que ele segue do fork até a entrega; o `CLAUDE.md` é o que
 qualquer sessão nova precisa saber para ajudá-lo sem reler tudo.
 
@@ -19,9 +21,10 @@ outros desafios.
 Esta fase só **lê e escreve documentos**. Não instale bibliotecas, não crie venv,
 não suba Docker, não chame a aplicação nem o provider, não meça nada e não escreva
 uma implementação de sondagem. Rodar o starter, comparar modelos, descobrir o
-timeout padrão de um SDK: tudo isso é o trabalho do aluno dentro das etapas, e é
-onde ele aprende. Um plano que já traz o resultado do experimento tira dele
-justamente a parte que o desafio quer ensinar.
+timeout padrão de um SDK: tudo isso acontece dentro das etapas, com o aluno
+acompanhando, porque é ali que o resultado aparece e é explicado. Um resultado
+escrito de antemão no plano é chute (não foi medido) e chega sem o contexto que
+o torna compreensível.
 
 A regra prática: o plano diz **o que ele vai descobrir e como descobrir**, não o
 que vai encontrar.
@@ -100,7 +103,9 @@ Antes de escrever, classifique cada escolha em um de três grupos:
    dependências. Em geral são de duas a quatro perguntas.
 3. **Decisão que é o próprio objeto do exercício** (a arquitetura que ele precisa
    justificar num ADR, o modo de execução de cada feature): não pergunte e não
-   decida. Vira "decisão da etapa N", com as perguntas que a orientam. Às vezes os
+   decida agora. Vira "decisão da etapa N", com as opções reais, o trade-off de
+   cada uma e a evidência que vai sustentá-la (o que medir antes). Na execução, o
+   agente apresenta isso com uma recomendação e o aluno escolhe. Às vezes os
    critérios de aceite praticamente revelam a decisão (um tempo até o primeiro
    trecho, um "aceita e entrega depois"). Mesmo assim, nomeie a etapa pelo
    requisito de experiência, não pela solução, e escreva os contratos de cada
@@ -216,4 +221,4 @@ vêm sempre com opções, está na skill `desafio-execucao`.
 
 Documentos e explicações em português do Brasil. Frases diretas, exemplos quando
 ajudam, sem jargão sem explicação. Onde houver trade-off, mostre os dois lados e
-deixe a pergunta para o aluno responder em `NOTAS.md`.
+diga em que etapa e com qual evidência a decisão será tomada.
