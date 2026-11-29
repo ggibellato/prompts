@@ -205,10 +205,12 @@ com a skill `desafio-execucao`.
 
 Toda pergunta dirigida ao usuário começa com **⚙️ Skill:** (processo: escolhas
 do grupo 2, como stack, ambiente e ferramenta; confirmar arquivos; sobrescrever um
-plano existente) ou **👀 Exercício:** (conteúdo do desafio: uma ambiguidade do
-enunciado que muda a entrega). As perguntas do grupo 3 não são feitas nesta fase;
-no `PLANO.md` elas aparecem no 👀 de cada etapa e, na execução, são marcadas
-**👀 Exercício:**. A convenção completa está na skill `desafio-execucao`.
+plano existente) ou **👀 Exercício (EXERCICIO.md:N):** (conteúdo do desafio: uma
+ambiguidade do enunciado que muda a entrega, com a linha do trecho). As perguntas
+do grupo 3 não são feitas nesta fase; no `PLANO.md` elas aparecem no 👀 de cada
+etapa e, na execução, são marcadas **👀 Exercício (PLANO.md:N):**. A convenção
+completa, inclusive a regra de que perguntas de verificação criadas pelo agente
+vêm sempre com opções, está na skill `desafio-execucao`.
 
 ## Idioma e tom
 

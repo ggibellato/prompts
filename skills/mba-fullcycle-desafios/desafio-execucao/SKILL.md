@@ -170,7 +170,7 @@ estados reais: só são criadas quando a validação daquele marco passou.
 - Comandos executados, resultado obtido, critérios atendidos; falhas e correções.
 ### 👀 Aprendizado
 - O que ele deve entender, erros comuns evitados e uma pergunta de verificação
-  (marcada **👀 Exercício:**).
+  (marcada **👀 Exercício (verificação):**, com opções de resposta).
 ### 📌 Próximo passo
 ```
 
@@ -190,15 +190,28 @@ múltipla escolha:
   implementar, commitar, criar ou sobrescrever um arquivo, onde clonar, escolha
   pessoal de ferramenta, nome ou estilo, se a verificação deve mudar. A resposta
   muda o que você faz, não o que ele aprende.
-- **👀 Exercício:** conteúdo do desafio. Perguntas do "👀 Observe", a pergunta de
-  verificação do fim da etapa, "o que você vê nesta saída?", e as decisões que o
-  enunciado reserva a ele (modo de execução, política de fallback, o que vai para
-  um ADR). A resposta é aprendizado ou decisão de arquitetura e vai para o
-  `NOTAS.md` (ou para o ADR).
+- **👀 Exercício (<origem>):** conteúdo do desafio. A resposta é aprendizado ou
+  decisão de arquitetura e vai para o `NOTAS.md` (ou para o ADR). A origem diz
+  onde a pergunta está escrita, para ele poder ir lá conferir:
+  - **(EXERCICIO.md:N)**: decisão ou ambiguidade que vem direto do enunciado (modo
+    de execução, política de fallback, "o requisito X pode significar A ou B").
+    Cite a linha do trecho que a motiva.
+  - **(PLANO.md:N)**: pergunta do "👀 Observe" de uma etapa, com a linha.
+  - **(verificação)**: pergunta que você criou para conferir o entendimento, sem
+    fonte nos documentos (a pergunta de verificação do fim da etapa, "o que você
+    vê nesta saída?"). Nunca a apresente como se viesse do enunciado ou do plano.
 
-Uma ambiguidade do enunciado ("o requisito X pode significar A ou B") é
-**👀 Exercício**: a resposta muda a entrega. Não junte as duas origens numa
-pergunta só; se precisar das duas, faça duas, cada uma com a sua marca.
+**Pergunta de verificação sempre com opções.** Toda pergunta **👀 Exercício
+(verificação)** vem como múltipla escolha: de três a quatro opções, uma correta e
+as outras plausíveis (erros comuns, meias-verdades), em ordem que não entregue a
+resposta. Use a ferramenta de pergunta com opções quando houver; senão, liste as
+opções com letras (A, B, C, D). Depois da resposta, diga qual era a certa, por
+que as outras não são, e registre no `NOTAS.md` a pergunta, a resposta dele e a
+correção. Perguntas com origem no `EXERCICIO.md` ou no `PLANO.md` podem ser
+abertas.
+
+Não junte as duas origens (⚙️ e 👀) numa pergunta só; se precisar das duas, faça
+duas, cada uma com a sua marca.
 
 ## Idioma e ambiente
 
