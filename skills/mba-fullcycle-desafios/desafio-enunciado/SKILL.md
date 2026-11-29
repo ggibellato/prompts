@@ -18,7 +18,9 @@ não implementa nada.
 ## Entradas
 
 - **Pasta do exercício** (ou o caminho do HTML). Procure nela um `.html` e,
-  se existir, um `.pdf` da mesma página. Se houver mais de um candidato, pergunte.
+  se existir, um `.pdf` da mesma página. Se houver mais de um candidato, pergunte
+  (com a marca **⚙️ Skill:**, como toda pergunta de processo nas skills
+  `desafio-*`; ver a convenção na skill `desafio-execucao`).
 - Saída: `EXERCICIO.md` na pasta do exercício, salvo se o usuário indicar outro
   lugar. Não escreva em pastas de outros desafios.
 

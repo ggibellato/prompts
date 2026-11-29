@@ -145,6 +145,16 @@ não apague dados e não mexa em nada fora do projeto do desafio.
 `bash`, um caminho, uma ferramenta), escreva isso na docstring do script, na
 mensagem de erro e no `CLAUDE.md`.
 
+## Marcar a origem de cada pergunta
+
+Toda pergunta dirigida ao usuário começa com **⚙️ Skill:** (processo: posso mudar
+esta verificação?, qual modo rodar, confirmar um comando) ou **👀 Exercício
+(<origem>):** (conteúdo: um valor que ele escolheu ou declarou e que vai para o
+`CONFIG`, como nomes lógicos e número máximo de tentativas, citando a linha do
+`EXERCICIO.md` ou do `PLANO.md` que o pede; ou se a implementação está errada
+quando a validação reprova). A convenção completa está na skill
+`desafio-execucao`.
+
 ## Fechar cada invocação
 
 - `python3 -m py_compile scripts/*.py` e apague os `__pycache__`.
