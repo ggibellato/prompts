@@ -169,13 +169,36 @@ estados reais: só são criadas quando a validação daquele marco passou.
 ### ✅ Validação
 - Comandos executados, resultado obtido, critérios atendidos; falhas e correções.
 ### 👀 Aprendizado
-- O que ele deve entender, erros comuns evitados e uma pergunta de verificação.
+- O que ele deve entender, erros comuns evitados e uma pergunta de verificação
+  (marcada **👀 Exercício:**).
 ### 📌 Próximo passo
 ```
 
 Seja fiel no relato: se uma validação não rodou ou falhou, diga isso com a saída.
 Ao fim, liste arquivos alterados, validações executadas com o resultado,
 aprendizados registrados e o próximo passo.
+
+## Marcar a origem de cada pergunta
+
+O usuário precisa saber, sem pensar, se uma pergunta é sobre o **processo** (a
+skill quer uma confirmação ou preferência) ou sobre o **exercício** (algo que ele
+deve entender ou decidir). Toda pergunta dirigida a ele começa com uma destas
+marcas, em negrito, inclusive na caixa de próximo passo e em perguntas de
+múltipla escolha:
+
+- **⚙️ Skill:** processo e operação. Confirmar a etapa e os arquivos antes de
+  implementar, commitar, criar ou sobrescrever um arquivo, onde clonar, escolha
+  pessoal de ferramenta, nome ou estilo, se a verificação deve mudar. A resposta
+  muda o que você faz, não o que ele aprende.
+- **👀 Exercício:** conteúdo do desafio. Perguntas do "👀 Observe", a pergunta de
+  verificação do fim da etapa, "o que você vê nesta saída?", e as decisões que o
+  enunciado reserva a ele (modo de execução, política de fallback, o que vai para
+  um ADR). A resposta é aprendizado ou decisão de arquitetura e vai para o
+  `NOTAS.md` (ou para o ADR).
+
+Uma ambiguidade do enunciado ("o requisito X pode significar A ou B") é
+**👀 Exercício**: a resposta muda a entrega. Não junte as duas origens numa
+pergunta só; se precisar das duas, faça duas, cada uma com a sua marca.
 
 ## Idioma e ambiente
 
