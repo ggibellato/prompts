@@ -16,10 +16,27 @@ descobertas e decisões que o plano reserva a ele ficam com ele.
 
 ## Onde trabalhar
 
-- **Antes de existir o clone** (Etapas 0 e 1 do plano): a pasta do exercício, onde
-  estão `EXERCICIO.md`, `PLANO.md` e `CLAUDE.md`.
-- **Depois do setup**: a raiz do clone do desafio, para onde esses arquivos foram
-  copiados. Tudo roda de lá.
+- **Antes de existir o clone**: a pasta do exercício, onde estão `EXERCICIO.md`,
+  `PLANO.md` e `CLAUDE.md`. O único trabalho ali é criar o clone (início da Etapa
+  0); a leitura da Etapa 0 já acontece no clone.
+- **Depois do clone**: a raiz do clone do desafio, para onde esses arquivos foram
+  copiados. Tudo roda de lá, e a cópia do clone passa a ser a que vale.
+
+**O material pode estar em outro lugar.** O enunciado e o plano costumam ser
+gerados no Windows (ex.: `E:\dev\...`), e a sessão pode abrir no espelho da pasta
+no WSL (`~/dev/...`), ainda vazio. Se a pasta atual não tiver `EXERCICIO.md` nem
+`PLANO.md`, procure o mesmo caminho relativo em `/mnt/<letra>/` antes de dizer que
+faltam, e diga ao usuário onde encontrou.
+
+**Criar o clone.** Local padrão: subpasta da pasta do desafio no WSL, com o nome
+do repositório (o padrão dos desafios anteriores; confira as pastas irmãs). Com
+`gh` autenticado, `gh repo fork <starter> --clone --default-branch-only` rodado na
+pasta do desafio cria o fork público e deixa `origin` = fork, `upstream` = starter.
+Depois: conferir o hash do commit contra o plano, copiar `CLAUDE.md`,
+`EXERCICIO.md` e `PLANO.md` (conferir com `file` que não vieram com CRLF), pôr o
+material pessoal em `.git/info/exclude` e criar o `NOTAS.md`. Explique que o
+`git status` limpo nesse ponto é o esperado: o `exclude` mora em `.git/` e não é
+versionado.
 
 Não escreva em pastas de outros desafios. `CLAUDE.md`, `EXERCICIO.md`, `PLANO.md`,
 `NOTAS.md`, `scripts/` e `.testes/` são material pessoal: ficam fora do Git do
@@ -62,8 +79,8 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
    Ela escreve o `etapa_N` a partir do "✅ Como verificar" e o roda para vê-lo
    reprovar pelo motivo certo. Fazer isso antes de implementar mantém a
    verificação fiel ao enunciado, e não ao que acabou sendo construído. Na Etapa
-   0, que é só leitura e acontece antes do clone, não há script: a verificação é a
-   conversa e as notas; a checagem automática dela roda junto com a da Etapa 1.
+   0 ainda não há script (a base nasce na Etapa 1): a verificação é a conversa e
+   o `NOTAS.md`; a checagem automática dela roda junto com a da Etapa 1.
 4. **Implementar só o escopo da etapa.** Sem antecipar etapas futuras, sem
    refatorar além do que ela pede, sem funcionalidade que o enunciado não cobra.
    Dependências nas versões exatas do plano.
@@ -71,9 +88,12 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
    `python3 scripts/validar_etapas.py` (regressão das concluídas + a atual). Rode
    o validador oficial quando existir e a etapa pedir. Comportamento se prova
    executando, não lendo o código e concluindo que deve funcionar.
-6. **Registrar.** Em `NOTAS.md`: o que foi implementado, conceitos aprendidos,
-   decisões tomadas e por quê, problemas e como foram resolvidos, próximo passo.
-   Em `CLAUDE.md`, a seção "Situação atual".
+6. **Registrar.** O `NOTAS.md` é o diário de progresso, e quem o mantém é você:
+   uma tabela "Progresso" no topo (etapa, situação, data, validação) e, por
+   etapa, o que foi feito, conceitos aprendidos, decisões tomadas e por quê,
+   problemas e como foram resolvidos, respostas do 👀 e o que falta. Não entregue
+   um esqueleto vazio para ele preencher. Em `CLAUDE.md`, a seção "Situação
+   atual".
 7. **Fechar.** A etapa só está concluída quando a validação passa e ele consegue
    responder às perguntas do "👀 Observe". Faça uma delas.
 
@@ -93,6 +113,14 @@ Nesses pontos você conduz, não entrega:
 
 Código que a etapa pede você escreve, explicando as partes que carregam o
 conceito. Não cole arquivos inteiros na conversa sem necessidade.
+
+**Extração e compreensão são suas.** O que sai direto do `EXERCICIO.md` (tabela
+das features, exigências de cada marco, lista do que não pode ser alterado, fluxo
+do avaliador) e as perguntas do 👀 respondíveis lendo o enunciado, você escreve
+no `NOTAS.md`, citando a seção de origem; ele revisa e anota onde discorda.
+Copiar o enunciado para uma tabela não ensina nada. A linha que continua valendo:
+o que o enunciado trata como pista, fricção, "descubra" ou decisão de arquitetura
+fica com ele.
 
 ## Quando a validação falha
 

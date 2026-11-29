@@ -12,8 +12,11 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
 - Plano de execução: PLANO.md (siga a etapa em que o usuário está).
 
 # Organização
-- Material pessoal e documentos de estudo ficam na raiz do exercício.
-- Nomes fixos: CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md.
+- Material pessoal e documentos de estudo ficam na raiz do clone (copiados da
+  pasta do exercício na Etapa 0; dali em diante vale a cópia do clone).
+- Onde está o clone (caminho) e de onde veio o material (ex.: `/mnt/e/...`).
+- Nomes fixos: CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md (NOTAS.md é o diário
+  de progresso).
 - Scripts de validação em scripts/; progresso das validações em .testes/.
 - Nada disso é commitado (está em .git/info/exclude), salvo exigência explícita do
   enunciado.
