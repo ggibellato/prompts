@@ -39,6 +39,8 @@ class Validador:
     def etapa_1(self) -> None:
         comum.checar_material_pessoal(self.ex)
         comum.checar_starter_intacto(self.ex)
+        # Roda em toda regressão: entregáveis não citam etapas do plano nem "o usuário".
+        comum.checar_entregaveis_sem_vocabulario_pessoal(self.ex)
         # ADAPTAR: ferramentas instaladas, dependências travadas, ambiente no ar.
 
 
