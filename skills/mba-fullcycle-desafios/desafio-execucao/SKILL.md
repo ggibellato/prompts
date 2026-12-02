@@ -174,11 +174,34 @@ parecer exigir mudança em área protegida, pare e pergunte: quase sempre a solu
 está em outro lugar. Ao fim de cada etapa, a validação confere que os arquivos
 protegidos continuam idênticos ao commit original do starter.
 
+## Entregáveis falam a língua da entrega
+
+`PLANO.md`, `NOTAS.md`, `CLAUDE.md` e as sessões de estudo são material pessoal,
+fora do Git. Quem lê a entrega (o corretor) nunca os viu, e o autor do que é
+entregue é o aluno. Por isso, em tudo que vai para o Git (ADRs, README, `docs/`,
+comentários de código, configurações, mensagens de commit):
+
+- não cite etapas do plano ("decidido na Etapa 8", "até a Etapa 11", "revisitar
+  na Etapa 13"): cite o próprio material entregue (o ADR, a revisão do plano de
+  refatoração, a tag, "a decisão de resiliência", "a política de fallback");
+- não atribua decisões a "o usuário" ("escolha do usuário", "aceito pelo
+  usuário"): a decisão é do autor, então escreva só a decisão e o porquê
+  ("Opção 1." ou "Opção 1: …"). "Usuário" fica só no sentido de usuário final
+  do sistema;
+- não cite `PLANO.md`, `NOTAS.md` nem a skill.
+
+No `NOTAS.md` e no `CLAUDE.md` vale o contrário: lá as decisões são registradas
+com as palavras dele e marcadas como dele. A validação confere a regra em toda
+regressão (`comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no
+`etapa_1`). Tags já publicadas não são reescritas para corrigir texto: corrija a
+`main`.
+
 ## Git
 
 Não faça commit, tag nem push sem ele pedir. Quando pedir, use Conventional
 Commits e confira antes que o material pessoal e os arquivos protegidos continuam
-fora do commit (`git status` não os lista). Tags que o enunciado exige marcam
+fora do commit (`git status` não os lista) e que os entregáveis seguem a seção
+anterior. Tags que o enunciado exige marcam
 estados reais: só são criadas quando a validação daquele marco passou.
 
 ## Formato da resposta em cada etapa

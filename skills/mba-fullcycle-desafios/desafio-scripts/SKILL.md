@@ -50,8 +50,9 @@ validação" de cada etapa; ela também pode ser chamada direto.
    `--ate`, `--gerenciar`, `--sem-pausa`, `--parar-na-falha`, `--zerar-progresso`),
    cliente HTTP que não segue redirect e mede o tempo de cada trecho (com leitor de
    SSE), helpers de processo e de Docker Compose, checagem das pastas protegidas
-   contra o commit do starter, checagem do material pessoal fora do Git e leitura
-   de seções de Markdown.
+   contra o commit do starter, checagem do material pessoal fora do Git, checagem
+   de que os entregáveis não citam etapas do plano nem "o usuário" e leitura de
+   seções de Markdown.
 3. Adapte o que está marcado com `ADAPTAR` em `comum.py`: marcadores da raiz, hash
    do commit do starter (`git log --reverse` no clone; se o fork partiu de um
    commit mais novo, use o que o plano indicar), pastas protegidas, URLs e comandos
@@ -104,6 +105,13 @@ nenhum. Chame o endpoint e confira status, corpo e tempo; leia o registro que o
 ambiente oferece (logs, endpoint de administração, saída do validador oficial);
 rode a suíte do aluno e confira o código de saída. Para documentos exigidos,
 confira conteúdo: a seção existe **e** traz o que o enunciado pede dentro dela.
+
+**Entregáveis falam a língua da entrega.** A base já traz
+`comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no `etapa_1` (e,
+portanto, em toda regressão): procura "Etapa N", "escolha/aceito do/pelo usuário",
+`PLANO.md` e `NOTAS.md` nos arquivos versionados ou a versionar. Mantenha a
+chamada ao escrever o `etapa_1` do desafio. Os textos de exemplo que um `etapa_N`
+sugere para README ou ADR seguem a mesma regra.
 
 **Não resolva o exercício dentro do validador.** Se a etapa pede que o aluno
 escreva um cálculo, um parser ou uma decisão, o script não pode trazer uma

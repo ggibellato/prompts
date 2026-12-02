@@ -50,6 +50,10 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
   decisões que o enunciado reserva ao usuário, opções + trade-offs +
   recomendação, e ele escolhe. Sem questionário nem esqueleto para preencher.
 - Não fazer commit sem pedido explícito; Conventional Commits quando pedido.
+- Entregáveis (ADRs, README, docs/, comentários de código, configs) não citam
+  "Etapa N", PLANO.md/NOTAS.md nem "escolha do usuário": o leitor nunca viu o
+  plano e o autor é o aluno. Citar o próprio material entregue (ADR, revisão do
+  plano, tag).
 
 # Situação atual
 - Etapa atual.

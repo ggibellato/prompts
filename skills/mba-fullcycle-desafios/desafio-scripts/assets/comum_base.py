@@ -513,7 +513,10 @@ def normalizar(texto: str) -> str:
 def secoes_markdown(texto: str) -> dict[str, str]:
     """{título normalizado: corpo da seção (até o próximo título de nível igual ou menor)}."""
     secoes: dict[str, str] = {}
-    sem_codigo = re.sub(r"(`{3,}).*?\1", lambda m: "\n" * m.group(0).count("\n"), texto, flags=re.S)
+    # Blocos de código viram espaços do MESMO tamanho: '#' dentro deles não é título e
+    # as posições continuam batendo com `texto` (trocar o bloco por linhas vazias
+    # encurtava o texto e deslocava todas as seções que vinham depois dele).
+    sem_codigo = re.sub(r"(`{3,}).*?\1", lambda m: re.sub(r"[^\n]", " ", m.group(0)), texto, flags=re.S)
     titulos = [(m.start(), len(m.group(1)), m.group(2)) for m in re.finditer(r"(?m)^(#{1,6}) +(.+?)\s*$", sem_codigo)]
     for i, (pos, nivel, titulo) in enumerate(titulos):
         fim = next((p for p, n, _ in titulos[i + 1:] if n <= nivel), len(texto))
@@ -525,6 +528,32 @@ def secao(texto: str, nome: str) -> str | None:
     """Corpo da primeira seção cujo título contém `nome` (sem diferenciar acento e caixa)."""
     alvo = normalizar(nome)
     return next((corpo for titulo, corpo in secoes_markdown(texto).items() if alvo in titulo), None)
+
+
+def checar_entregaveis_sem_vocabulario_pessoal(ex: Execucao) -> None:
+    """Arquivos da entrega não citam etapas do PLANO.md nem 'o usuário' como autor das decisões.
+
+    PLANO.md, NOTAS.md e as sessões de estudo ficam fora do Git: quem lê a entrega
+    nunca os viu, e o autor do que é entregue é o aluno. Chamada no etapa_1, roda em
+    toda regressão. 'Usuário' no sentido de usuário final continua permitido.
+    """
+    rastreados = set(git("ls-files").stdout.split())
+    novos = set(git("ls-files", "--others", "--exclude-standard").stdout.split())
+    protegidas = tuple(f"{p.rstrip('/')}/" for p in CONFIG["pastas_intocaveis"])
+    arquivos = [a for a in sorted(rastreados | novos)
+                if not a.startswith(protegidas) and not a.endswith((".png", ".jpg", ".csv", ".json", ".jsonl", ".lock"))]
+    padrao = re.compile(r"\bEtapas?\s+\d|(escolha|decis[aã]o|aceit[oa]|pedido)\s+(do|pelo)\s+usu[aá]rio"
+                        r"|PLANO\.md|NOTAS\.md", re.I)
+    achados = []
+    for nome in arquivos:
+        arquivo = raiz() / nome
+        try:
+            linhas = arquivo.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        achados += [f"{nome}:{n}: {l.strip()[:100]}" for n, l in enumerate(linhas, 1) if padrao.search(l)]
+    ex.checar(not achados, "entregáveis sem referência a etapas do plano pessoal nem a 'o usuário' como autor",
+              "\n".join(achados[:10]), "reescreva citando o próprio material entregue (ADR, revisão do plano, tag)")
 
 
 # --------------------------------------------------------------------------- #

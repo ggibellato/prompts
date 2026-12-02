@@ -154,6 +154,12 @@ pontos que mais pesam na qualidade:
 - **Documentos que nascem cedo.** Quando um marco intermediário (uma tag, por
   exemplo) já exige um pedaço do README ou de um ADR, a etapa que produz o fato
   escreve o rascunho daquela seção, e as etapas finais só fecham e conferem.
+- **"Etapa N" é vocabulário do plano, não da entrega.** O plano numera etapas,
+  mas o que ele manda escrever em ADR, README, `docs/` ou comentário de código
+  não cita etapa nem "o usuário": quem lê a entrega não tem o plano, e o autor
+  é o aluno. Quando um rascunho precisar apontar para algo que vem depois,
+  aponte para o documento ou a decisão ("a política de fallback", "o ADR de
+  execução"), não para o número da etapa.
 - **Tamanho que se lê.** Um desafio costuma caber em 10 a 20 etapas de 30 a 45
   linhas cada; com as tabelas e os apêndices, o plano fica entre 600 e 1.100
   linhas. Se estiver passando disso, corte repetição (o que já está no enunciado
@@ -198,6 +204,8 @@ Releia os dois arquivos conferindo:
 - todo comando existe no starter ou no enunciado (nomes de serviço, portas,
   caminhos, tags)?
 - a lista de arquivos protegidos está exata e aparece na Etapa 1 e no CLAUDE.md?
+- algum texto que o plano manda pôr num entregável (ADR, README, comentário)
+  cita "Etapa N" ou "o usuário"?
 - alguma versão foi escrita sem fonte?
 
 ### 7. Relatar
