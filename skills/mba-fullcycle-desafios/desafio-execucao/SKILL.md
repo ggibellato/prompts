@@ -188,10 +188,16 @@ comentários de código, configurações, mensagens de commit):
   usuário"): a decisão é do autor, então escreva só a decisão e o porquê
   ("Opção 1." ou "Opção 1: …"). "Usuário" fica só no sentido de usuário final
   do sistema;
-- não cite `PLANO.md`, `NOTAS.md` nem a skill.
+- não cite `PLANO.md`, `NOTAS.md` nem a skill;
+- não cite `EXERCICIO.md` nem linhas dele (`EXERCICIO.md:213`): o arquivo é a
+  cópia pessoal do enunciado e não vai para o fork, então quem lê não tem como
+  seguir a referência. Cite a seção do enunciado: "enunciado, requisito 3",
+  "enunciado, "Fora de escopo"", "enunciado, "Critérios de Aceite"".
 
 No `NOTAS.md` e no `CLAUDE.md` vale o contrário: lá as decisões são registradas
-com as palavras dele e marcadas como dele. A validação confere a regra em toda
+com as palavras dele e marcadas como dele, e as citações continuam com a linha
+do `EXERCICIO.md` (`EXERCICIO.md:213`), que é como ele confere. O mesmo vale para
+as explicações na conversa. A validação confere a regra em toda
 regressão (`comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no
 `etapa_1`). Tags já publicadas não são reescritas para corrigir texto: corrija a
 `main`.
