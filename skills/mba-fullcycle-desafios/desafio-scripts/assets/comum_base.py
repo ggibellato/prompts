@@ -531,7 +531,7 @@ def secao(texto: str, nome: str) -> str | None:
 
 
 def checar_entregaveis_sem_vocabulario_pessoal(ex: Execucao) -> None:
-    """Arquivos da entrega não citam etapas do PLANO.md nem 'o usuário' como autor das decisões.
+    """Arquivos da entrega não citam etapas do PLANO.md, o EXERCICIO.md nem 'o usuário' como autor das decisões.
 
     PLANO.md, NOTAS.md e as sessões de estudo ficam fora do Git: quem lê a entrega
     nunca os viu, e o autor do que é entregue é o aluno. Chamada no etapa_1, roda em
@@ -543,7 +543,7 @@ def checar_entregaveis_sem_vocabulario_pessoal(ex: Execucao) -> None:
     arquivos = [a for a in sorted(rastreados | novos)
                 if not a.startswith(protegidas) and not a.endswith((".png", ".jpg", ".csv", ".json", ".jsonl", ".lock"))]
     padrao = re.compile(r"\bEtapas?\s+\d|(escolha|decis[aã]o|aceit[oa]|pedido)\s+(do|pelo)\s+usu[aá]rio"
-                        r"|PLANO\.md|NOTAS\.md", re.I)
+                        r"|PLANO\.md|NOTAS\.md|EXERCICIO\.md", re.I)
     achados = []
     for nome in arquivos:
         arquivo = raiz() / nome

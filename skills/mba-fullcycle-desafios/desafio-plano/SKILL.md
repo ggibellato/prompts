@@ -159,7 +159,10 @@ pontos que mais pesam na qualidade:
   não cita etapa nem "o usuário": quem lê a entrega não tem o plano, e o autor
   é o aluno. Quando um rascunho precisar apontar para algo que vem depois,
   aponte para o documento ou a decisão ("a política de fallback", "o ADR de
-  execução"), não para o número da etapa.
+  execução"), não para o número da etapa. O mesmo vale para o `EXERCICIO.md`:
+  ele fica fora do fork, então o texto dos entregáveis cita a seção do enunciado
+  ("enunciado, requisito 3"), e não `EXERCICIO.md:213`. No plano e no
+  `NOTAS.md`, a linha do `EXERCICIO.md` continua sendo a referência.
 - **Tamanho que se lê.** Um desafio costuma caber em 10 a 20 etapas de 30 a 45
   linhas cada; com as tabelas e os apêndices, o plano fica entre 600 e 1.100
   linhas. Se estiver passando disso, corte repetição (o que já está no enunciado
@@ -205,7 +208,7 @@ Releia os dois arquivos conferindo:
   caminhos, tags)?
 - a lista de arquivos protegidos está exata e aparece na Etapa 1 e no CLAUDE.md?
 - algum texto que o plano manda pôr num entregável (ADR, README, comentário)
-  cita "Etapa N" ou "o usuário"?
+  cita "Etapa N", "o usuário" ou `EXERCICIO.md`?
 - alguma versão foi escrita sem fonte?
 
 ### 7. Relatar

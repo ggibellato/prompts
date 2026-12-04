@@ -109,7 +109,8 @@ confira conteúdo: a seção existe **e** traz o que o enunciado pede dentro del
 **Entregáveis falam a língua da entrega.** A base já traz
 `comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no `etapa_1` (e,
 portanto, em toda regressão): procura "Etapa N", "escolha/aceito do/pelo usuário",
-`PLANO.md` e `NOTAS.md` nos arquivos versionados ou a versionar. Mantenha a
+`PLANO.md`, `NOTAS.md` e `EXERCICIO.md` nos arquivos versionados ou a versionar
+(o enunciado é citado pela seção, porque o `EXERCICIO.md` não vai para o fork). Mantenha a
 chamada ao escrever o `etapa_1` do desafio. Os textos de exemplo que um `etapa_N`
 sugere para README ou ADR seguem a mesma regra.
 
