@@ -56,6 +56,26 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
   plano e o autor é o aluno. Citar o próprio material entregue (ADR, revisão do
   plano, tag).
 
+## Compact Instructions
+
+When compacting context, always preserve:
+
+- The user's original requirements and acceptance criteria.
+- Current implementation status.
+- Important technical decisions and their rationale.
+- Files changed and their responsibilities.
+- API contracts, data structures and important code snippets.
+- Test results, including failures that remain unresolved.
+- Outstanding questions and next steps.
+
+Never:
+- Mark unfinished work as completed.
+- Replace explicit requirements with assumptions.
+- Forget rejected approaches if they explain an important constraint.
+- Remove information needed to continue the implementation.
+
+Prioritise task continuity over conversation history.
+
 # Situação atual
 - Etapa atual.
 - Última validação bem-sucedida.
@@ -70,5 +90,9 @@ Observações:
   pendente ou de algo que o aluno só vai criar numa etapa futura (a suíte de
   testes, uma ferramenta própria), escreva "a definir na etapa N" em vez de
   inventar o comando.
+- "Compact Instructions" é copiada **literalmente**, em inglês, igual em todo
+  desafio: orienta o resumo automático quando a conversa estoura o contexto, para
+  que a sessão continue sem perder requisitos, decisões e pendências. Não adapte
+  nem traduza.
 - "Situação atual" é a única seção que muda com frequência; mantenha-a no fim para
   ser fácil de atualizar ao fechar cada etapa.
