@@ -191,7 +191,8 @@ pontos que mais pesam na qualidade:
 
 Siga `references/estrutura-claude-md.md`. Curto (de preferência abaixo de 200
 linhas), só com o que um agente não infere do código nem do enunciado. As
-restrições não negociáveis são **copiadas** do enunciado, não parafraseadas. Em
+restrições não negociáveis são **copiadas** do enunciado, não parafraseadas. A
+seção "Compact Instructions" do modelo entra sempre, copiada literalmente. Em
 "Situação atual", registre que o planejamento terminou, que nenhuma etapa foi
 executada e que os scripts de validação ainda não existem (nascem na Etapa 1 e
 crescem uma etapa por vez, com a skill `desafio-scripts`).
