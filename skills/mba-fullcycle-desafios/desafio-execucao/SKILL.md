@@ -210,6 +210,14 @@ fora do commit (`git status` não os lista) e que os entregáveis seguem a seç�
 anterior. Tags que o enunciado exige marcam
 estados reais: só são criadas quando a validação daquele marco passou.
 
+**Antes de todo push**, rode as skills `code-review` e `simplify` sobre o que vai
+subir; se ele pedir, sobre o repositório inteiro. Corrija o que elas apontarem de
+real (teste primeiro quando a correção muda comportamento), rode os gates de novo
+e só então faça o push. Relate o que cada uma achou, o que foi corrigido e o que
+ficou de fora e por quê. Um push só de documentação, sem código, testes,
+configuração nem scripts (um relatório de avaliação, o estado, uma linha do
+`CLAUDE.md`), dispensa as duas revisões; diga que foi esse o caso.
+
 ## Formato da resposta em cada etapa
 
 ```markdown
