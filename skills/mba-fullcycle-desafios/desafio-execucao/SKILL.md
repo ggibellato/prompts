@@ -26,27 +26,36 @@ sozinho e me conte". Uma etapa por vez, com validação de verdade entre elas.
 
 ## Onde trabalhar
 
-- **Antes de existir o clone**: a pasta do exercício, onde estão `EXERCICIO.md`,
-  `PLANO.md` e `CLAUDE.md`. O único trabalho ali é criar o clone (início da Etapa
-  0); a leitura da Etapa 0 já acontece no clone.
+Tudo roda no Linux (no Windows, dentro do WSL). Só a geração do `EXERCICIO.md`
+pode ter acontecido no Windows; o plano já foi escrito do lado Linux.
+
+- **Antes de existir o clone**: a pasta do desafio do lado Linux (ex.: o espelho
+  em `~/dev/...`), onde estão `EXERCICIO.md`, `PLANO.md` e `CLAUDE.md`. O único
+  trabalho ali é criar o clone (início da Etapa 0); a leitura da Etapa 0 já
+  acontece no clone.
 - **Depois do clone**: a raiz do clone do desafio, para onde esses arquivos foram
   copiados. Tudo roda de lá, e a cópia do clone passa a ser a que vale.
 
-**O material pode estar em outro lugar.** O enunciado e o plano costumam ser
-gerados no Windows (ex.: `E:\dev\...`), e a sessão pode abrir no espelho da pasta
-no WSL (`~/dev/...`), ainda vazio. Se a pasta atual não tiver `EXERCICIO.md` nem
-`PLANO.md`, procure o mesmo caminho relativo em `/mnt/<letra>/` antes de dizer que
-faltam, e diga ao usuário onde encontrou.
+Se a pasta atual não tiver `EXERCICIO.md` nem `PLANO.md`, procure o mesmo caminho
+relativo em `/mnt/<letra>/` (a pasta do Windows vista do WSL) antes de dizer que
+faltam; achando, copie para o lado Linux (sem CRLF) e diga de onde vieram.
 
-**Criar o clone.** Local padrão: subpasta da pasta do desafio no WSL, com o nome
-do repositório (o padrão dos desafios anteriores; confira as pastas irmãs). Com
-`gh` autenticado, `gh repo fork <starter> --clone --default-branch-only` rodado na
-pasta do desafio cria o fork público e deixa `origin` = fork, `upstream` = starter.
-Depois: conferir o hash do commit contra o plano, copiar `CLAUDE.md`,
-`EXERCICIO.md` e `PLANO.md` (conferir com `file` que não vieram com CRLF), pôr o
-material pessoal em `.git/info/exclude` e criar o `NOTAS.md`. Explique que o
-`git status` limpo nesse ponto é o esperado: o `exclude` mora em `.git/` e não é
-versionado.
+**Criar o clone.** Local padrão: subpasta da pasta do desafio, com o nome do
+repositório (confira as pastas irmãs de desafios anteriores). Com o `gh`
+autenticado, rodado na pasta do desafio:
+
+- **com starter**: `gh repo fork <starter> --clone --default-branch-only` cria o
+  fork público e deixa `origin` = fork, `upstream` = starter; confira o hash do
+  commit contra o plano;
+- **sem starter**: `gh repo create <nome> --public --clone` cria o repositório
+  vazio e o clone (privado, se o enunciado permitir).
+
+Depois: copiar `CLAUDE.md`, `EXERCICIO.md` e `PLANO.md` (conferir com `file` que
+não estão com CRLF), pôr o material pessoal em `.git/info/exclude` com as linhas
+ancoradas na raiz (`/scripts/`) e criar o `NOTAS.md`. Se o enunciado exige
+versionar um desses nomes, ele fica fora do `exclude` (o plano diz qual).
+Explique que o `git status` limpo nesse ponto é o esperado: o `exclude` mora em
+`.git/` e não é versionado.
 
 Não escreva em pastas de outros desafios. `CLAUDE.md`, `EXERCICIO.md`, `PLANO.md`,
 `NOTAS.md`, `scripts/` e `.testes/` são material pessoal: ficam fora do Git do
@@ -54,7 +63,8 @@ desafio.
 
 ## Fontes da verdade
 
-Nesta ordem: `EXERCICIO.md`; exemplos, contratos e validador do starter;
+Nesta ordem: `EXERCICIO.md`; exemplos, contratos e validador do starter, quando
+houver;
 documentação oficial; código instalado dos SDKs e dependências. Não invente
 requisito, API, comando ou comportamento. Quando precisar de uma API, confira no
 pacote instalado ou na documentação da versão em uso, em vez de confiar na
@@ -81,7 +91,7 @@ Se faltar `EXERCICIO.md` ou `PLANO.md`, pare e indique `desafio-enunciado` ou
 Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
 
 1. **Ler.** A etapa no `PLANO.md`, os trechos do `EXERCICIO.md` que ela cita, o
-   código do starter envolvido e a documentação indicada.
+   código envolvido (do starter ou já escrito) e a documentação indicada.
 2. **Explicar.** Em poucas linhas, o objetivo e o conceito, antes de qualquer
    código, citando as linhas do `EXERCICIO.md` que motivam a etapa. Liste os
    passos que vêm e marque quais têm uma decisão dele.
@@ -93,10 +103,11 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
    0 ainda não há script (a base nasce na Etapa 1): a verificação é a conversa e
    o `NOTAS.md`; a checagem automática dela roda junto com a da Etapa 1.
 4. **Implementar só o escopo da etapa, um passo por vez.** Para cada passo: o que
-   e por quê (uma ou duas frases), a ação, a evidência (saída, `/admin/calls`,
-   diff) e o que ela mostra. Experimentos e medições (comparar modelos, achar o
-   timeout de um SDK) você roda com ele e explica o resultado ligando-o à decisão
-   que ele vai sustentar. Sem antecipar etapas futuras, sem refatorar além do que
+   e por quê (uma ou duas frases), a ação, a evidência (saída de comando,
+   resposta HTTP, log, diff) e o que ela mostra. Experimentos e medições (comparar
+   duas abordagens, achar o valor padrão de uma biblioteca, provar que um teste
+   reprova quando a garantia é retirada) você roda com ele e explica o resultado
+   ligando-o à decisão que ele vai sustentar. Sem antecipar etapas futuras, sem refatorar além do que
    ela pede, sem funcionalidade que o enunciado não cobra. Dependências nas
    versões exatas do plano.
 5. **Validar de verdade.** Rode os comandos manuais do "✅" e
@@ -119,12 +130,12 @@ Execute **uma** etapa por vez; só siga para a próxima quando ele pedir.
 Separe três tipos e trate cada um de um jeito:
 
 1. **Decisões que o enunciado reserva a ele** (o que vai para um ADR ou para uma
-   tabela do README: modo de execução, fallback com modelo fraco, nomes das
-   capacidades, onde mora cada mecanismo, exceções da métrica). Pare e ajude a
-   decidir:
+   seção do README: a arquitetura de um componente, como garantir uma regra sob
+   concorrência, onde mora cada mecanismo, o formato de um artefato, a divisão do
+   trabalho em partes). Pare e ajude a decidir:
    - o contexto em duas linhas, com a linha do `EXERCICIO.md` que pede a decisão;
    - as opções reais (duas a quatro), cada uma com o trade-off ligado aos fatos do
-     contrato e à evidência já medida (`/admin/calls`, tempos, saídas);
+     contrato e à evidência já medida (tempos, saídas, logs);
    - a sua recomendação e o motivo;
    - a pergunta, marcada **👀 Exercício (EXERCICIO.md:N):**.
    Ele escolhe; registre a escolha e o porquê com as palavras dele. Se ele pedir
@@ -134,9 +145,9 @@ Separe três tipos e trate cada um de um jeito:
 3. **Decisões técnicas sem peso arquitetural**: decida você, com base no
    enunciado, e explique em uma linha.
 
-Pistas e fricções do enunciado ("descubra o timeout padrão", "compare os dois
-tamanhos") não são desafio de adivinhação: rode a investigação com ele, mostre
-onde a resposta está (o pacote instalado, o `/admin/calls`) e explique o que ela
+Pistas e fricções do enunciado ("descubra o valor padrão", "compare as duas
+opções") não são desafio de adivinhação: rode a investigação com ele, mostre onde
+a resposta está (o pacote instalado, a documentação, um log) e explique o que ela
 significa para a decisão seguinte.
 
 Código que a etapa pede você escreve, explicando as partes que carregam o
@@ -153,6 +164,21 @@ Mostre o comando executado, o erro relevante completo, a hipótese da causa, a
 correção proposta e como confirmar que ela resolveu. Não mexa no código às cegas
 até o teste passar.
 
+**Confira primeiro se é o produto ou o verificador.** Uma verificação recém
+escrita pode estar errada: refaça o mesmo passo à mão (o comando do enunciado, o
+`curl`) e compare com o que o script viu. Se o produto está certo, o erro é do
+script (campo com nome errado, regex que captura demais, valor lido do lugar
+errado): corrija o script e diga isso; não é afrouxar a verificação.
+
+**Partes que passam sozinhas podem falhar juntas.** Quando duas partes do
+trabalho se encontram (duas branches integradas, uma feature nova sobre as
+antigas), rode a suíte completa com tudo junto e leia também o log, não só o
+resultado: um teste pode passar e mesmo assim registrar centenas de erros de um
+processo em segundo plano. Dados de teste gravados direto no banco precisam
+respeitar os mesmos invariantes que o produto garante (contadores, saldos,
+estados); um apoio de teste que os viola vira falso defeito quando outra parte
+do sistema passa a ler aqueles dados.
+
 Se a suspeita for de que a **verificação** está errada ou incompleta, confira com
 o enunciado e pergunte antes de alterá-la (um erro evidente do script, como uma
 exceção por digitação, pode ser corrigido direto, avisando). Afrouxar a
@@ -165,9 +191,10 @@ interação; `--zerar-progresso` só se ele pedir ou se o progresso estiver
 corrompido. O `avaliador.py` roda quando o plano disser que é hora do fluxo
 completo; ele não substitui a validação por etapa.
 
-## Proteção do starter
+## Proteção do starter (quando houver)
 
-Antes de alterar qualquer coisa, tenha à mão a lista de arquivos e pastas que o
+Sem starter, esta seção não se aplica: o repositório é todo do aluno, salvo
+arquivos que o próprio enunciado nomeie. Com starter: antes de alterar qualquer coisa, tenha à mão a lista de arquivos e pastas que o
 enunciado proíbe mudar (está no `CLAUDE.md` e na Etapa 1 do plano). Não apague,
 renomeie nem mova arquivos do starter sem necessidade clara. Se um requisito
 parecer exigir mudança em área protegida, pare e pergunte: quase sempre a solução
@@ -182,8 +209,8 @@ entregue é o aluno. Por isso, em tudo que vai para o Git (ADRs, README, `docs/`
 comentários de código, configurações, mensagens de commit):
 
 - não cite etapas do plano ("decidido na Etapa 8", "até a Etapa 11", "revisitar
-  na Etapa 13"): cite o próprio material entregue (o ADR, a revisão do plano de
-  refatoração, a tag, "a decisão de resiliência", "a política de fallback");
+  na Etapa 13"): cite o próprio material entregue (o ADR, uma seção do README, a
+  tag, "a decisão de concorrência", "a regra de retentativa");
 - não atribua decisões a "o usuário" ("escolha do usuário", "aceito pelo
   usuário"): a decisão é do autor, então escreva só a decisão e o porquê
   ("Opção 1." ou "Opção 1: …"). "Usuário" fica só no sentido de usuário final
@@ -204,11 +231,25 @@ regressão (`comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no
 
 ## Git
 
-Não faça commit, tag nem push sem ele pedir. Quando pedir, use Conventional
-Commits e confira antes que o material pessoal e os arquivos protegidos continuam
-fora do commit (`git status` não os lista) e que os entregáveis seguem a seção
-anterior. Tags que o enunciado exige marcam
-estados reais: só são criadas quando a validação daquele marco passou.
+Não faça commit, tag, push nem merge sem ele pedir. Quando pedir, use
+Conventional Commits e confira antes que o material pessoal e os arquivos
+protegidos continuam fora do commit (`git status` não os lista) e que os
+entregáveis seguem a seção anterior. Tags que o enunciado exige marcam estados
+reais: só são criadas quando a validação daquele marco passou.
+
+**Entrega por PRs.** Se o enunciado exige PRs, branches ou usa o histórico como
+prova, siga o fluxo do plano: cada mudança numa branch, PR para a `main`, merge
+depois do CI verde. A forma de merge importa quando um commit da branch precisa
+existir na `main` (um commit avaliado, a lista de commits de trabalho paralelo):
+use merge commit (`gh pr merge N --merge`); squash e rebase reescrevem os
+commits. Depois do merge, as branches podem ser apagadas: os PRs continuam
+visíveis com a lista de commits.
+
+**Avaliação por outro agente.** Se o enunciado exige que quem implementou não
+avalie, a avaliação roda num contexto vazio (uma sessão nova, como `claude -p`,
+ou um subagente novo), que recebe só o critério, o alvo e onde escrever o
+resultado. Nunca avalie no mesmo contexto que implementou, e não edite um
+relatório já commitado: avaliação nova é arquivo novo.
 
 **Antes de todo push**, rode as skills `code-review` e `simplify` sobre o que vai
 subir; se ele pedir, sobre o repositório inteiro. Corrija o que elas apontarem de
@@ -256,8 +297,9 @@ múltipla escolha:
   uma decisão que o enunciado reserva a ele (ver "Decisões"), e a resposta vai
   para o `NOTAS.md` ou para o ADR. A origem diz onde está escrito, para ele poder
   ir lá conferir:
-  - **(EXERCICIO.md:N)**: decisão ou ambiguidade que vem direto do enunciado (modo
-    de execução, política de fallback, "o requisito X pode significar A ou B").
+  - **(EXERCICIO.md:N)**: decisão ou ambiguidade que vem direto do enunciado (a
+    arquitetura de um componente, como tratar uma falha externa, "o requisito X
+    pode significar A ou B").
     Cite a linha do trecho que a motiva.
   - **(PLANO.md:N)**: um ponto do "👀 Observe" de uma etapa, com a linha. Esses
     pontos você explica; só vira pergunta se ele pedir para responder.
@@ -280,6 +322,10 @@ duas, cada uma com a sua marca.
 
 ## Idioma e ambiente
 
-Documentos, explicações e comentários em português do Brasil. Se algo só
-funciona num ambiente (WSL, por exemplo), diga isso com clareza no momento em que
-aparecer e registre no `CLAUDE.md`.
+Documentos, explicações e comentários em português do Brasil. O trabalho roda no
+Linux (no Windows, no WSL). Se algo só funciona num ambiente, diga isso com
+clareza no momento em que aparecer e registre no `CLAUDE.md`. Um shell não
+interativo não carrega o gerenciador de versões do aluno (nvm, pyenv): rode os
+comandos do projeto num terminal interativo ou por `bash -lc`, e confira com
+`type -a <comando>` que a versão chamada é a do gerenciador, e não outra do
+sistema (no WSL, uma instalação do Windows pode aparecer antes no `PATH`).

@@ -92,4 +92,9 @@ conferências (com os números que o script imprimiu) e as divergências registr
 se houver. Se o PDF não existia ou não pôde ser lido, diga com todas as letras que
 a conferência foi só contra o HTML.
 
-O próximo passo natural é a skill `desafio-plano`.
+O próximo passo natural é a skill `desafio-plano`, que roda no Linux (no
+Windows, numa sessão aberta no WSL, na pasta do desafio do lado Linux, como o
+espelho em `~/dev/...`). Esta skill pode rodar no Windows, onde estão o HTML e o
+PDF; a partir do plano, tudo acontece do lado Linux, e a `desafio-plano` copia o
+`EXERCICIO.md` de `/mnt/<letra>/...` se ele ainda não estiver lá. Diga isso ao
+aluno no relato.

@@ -14,13 +14,19 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
 # Organização
 - Material pessoal e documentos de estudo ficam na raiz do clone (copiados da
   pasta do exercício na Etapa 0; dali em diante vale a cópia do clone).
-- Onde está o clone (caminho) e de onde veio o material (ex.: `/mnt/e/...`).
+- Onde está o clone (caminho no Linux; no Windows, no WSL) e de onde veio o
+  material (a pasta do desafio do lado Linux; o `EXERCICIO.md`, se foi gerado no
+  Windows, em `/mnt/<letra>/...`).
 - Nomes fixos: CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md (NOTAS.md é o diário
   de progresso).
 - Scripts de validação em scripts/; progresso das validações em .testes/.
-- Nada disso é commitado (está em .git/info/exclude), salvo exigência explícita do
-  enunciado.
-- Arquivos e pastas do starter que não podem ser alterados (lista exata).
+- Nada disso é commitado (está em .git/info/exclude, com as linhas ancoradas na
+  raiz: /scripts/), salvo exigência explícita do enunciado. Se o enunciado exige
+  versionar um desses nomes (um CLAUDE.md que aponta para o arquivo de entrada
+  dos agentes, por exemplo), diga aqui que ele é versionado e onde fica o que
+  colidia (ex.: scripts do produto em outra pasta).
+- Arquivos e pastas do starter que não podem ser alterados (lista exata; sem
+  starter, diga que não há).
 
 # Comandos
 - Instalar dependências.
@@ -33,7 +39,9 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
 
 # Decisões já tomadas
 - Stack, versões e ferramentas (com a fonte).
-- Ambiente (ex.: tudo no WSL).
+- Ambiente: Linux (no Windows, tudo no WSL). Se o projeto usa um gerenciador de
+  versões (nvm, pyenv), diga que shell não interativo não o carrega e como
+  chamar os comandos (terminal interativo ou `bash -lc`).
 - Estratégia de testes.
 - Decisões de arquitetura já fechadas. As que são objeto do exercício ficam em
   aberto até a etapa correspondente: não decida por ele.
@@ -49,7 +57,10 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
   porquê (linha do EXERCICIO.md); experimentos rodados junto e explicados; nas
   decisões que o enunciado reserva ao usuário, opções + trade-offs +
   recomendação, e ele escolhe. Sem questionário nem esqueleto para preencher.
-- Não fazer commit sem pedido explícito; Conventional Commits quando pedido.
+- Não fazer commit nem push sem pedido explícito; Conventional Commits quando
+  pedido. Se o enunciado exige PRs ou usa o histórico como prova: tudo entra na
+  main por PR, e a forma de merge é a que preserva a prova (merge commit, nunca
+  squash quando um commit da branch precisa ficar na main).
 - Entregáveis (ADRs, README, docs/, comentários de código, configs) não citam
   "Etapa N", PLANO.md/NOTAS.md, EXERCICIO.md:N nem "escolha do usuário" (o
   enunciado é citado pela seção: "enunciado, requisito 3"): o leitor nunca viu o
