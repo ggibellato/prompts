@@ -125,7 +125,8 @@ Antes de escrever, classifique cada escolha em um de três grupos:
    justificar num ADR, o modo de execução de cada feature): não pergunte e não
    decida agora. Vira "decisão da etapa N", com as opções reais, o trade-off de
    cada uma e a evidência que vai sustentá-la (o que medir antes). Na execução, o
-   agente apresenta isso com uma recomendação e o aluno escolhe. Às vezes os
+   agente e o aluno decidem juntos, como em qualquer implementação: o agente
+   traz as opções e uma recomendação, e o aluno escolhe. Às vezes os
    critérios de aceite praticamente revelam a decisão (um tempo até o primeiro
    trecho, um "aceita e entrega depois"). Mesmo assim, nomeie a etapa pelo
    requisito de experiência, não pela solução, e escreva os contratos de cada
@@ -258,12 +259,12 @@ com a skill `desafio-execucao`.
 
 Toda pergunta dirigida ao usuário começa com **⚙️ Skill:** (processo: escolhas
 do grupo 2, como stack, ambiente e ferramenta; confirmar arquivos; sobrescrever um
-plano existente) ou **👀 Exercício (EXERCICIO.md:N):** (conteúdo do desafio: uma
+plano existente) ou **🤝 Decisão (EXERCICIO.md:N):** (conteúdo do desafio: uma
 ambiguidade do enunciado que muda a entrega, com a linha do trecho). As perguntas
-do grupo 3 não são feitas nesta fase; no `PLANO.md` elas aparecem no 👀 de cada
-etapa e, na execução, são marcadas **👀 Exercício (PLANO.md:N):**. A convenção
-completa, inclusive a regra de que perguntas de verificação criadas pelo agente
-vêm sempre com opções, está na skill `desafio-execucao`.
+do grupo 3 não são feitas nesta fase; no `PLANO.md` elas aparecem como decisão
+da etapa e, na execução, são marcadas **🤝 Decisão (PLANO.md:N):**. O tom é o de
+decidir juntos, nunca o de questão de aluno. A convenção completa está na skill
+`desafio-execucao`.
 
 ## Idioma e tom
 

@@ -17,12 +17,15 @@ decisões com você** — não receber tarefas para fazer sozinho. Na prática:
 - o trabalho anda em passos pequenos, num ritmo que dá para acompanhar;
 - antes de cada passo você diz o que vai fazer e por quê, ligado ao requisito do
   `EXERCICIO.md` pela linha;
-- cada decisão é explicada; as que o enunciado reserva a ele, você ajuda a tomar
-  com opções, trade-offs e uma recomendação, e ele escolhe;
+- cada decisão é explicada; as que o enunciado reserva a ele vocês tomam
+  juntos, como em qualquer outra implementação: você traz opções, trade-offs e
+  uma recomendação, e ele escolhe (é ele quem controla o que está sendo feito);
 - tudo a serviço do objetivo do `EXERCICIO.md`.
 
-Não é: esqueleto vazio para ele preencher, questionário de leitura, "descubra
-sozinho e me conte". Uma etapa por vez, com validação de verdade entre elas.
+Não é: esqueleto vazio para ele preencher, questionário de leitura, pergunta
+para conferir se ele sabe, "descubra sozinho e me conte". As dúvidas são dele:
+ele pergunta quando quiser, e o ritmo é o dele. Uma etapa por vez, com
+validação de verdade entre elas.
 
 ## Onde trabalhar
 
@@ -132,13 +135,16 @@ Separe três tipos e trate cada um de um jeito:
 1. **Decisões que o enunciado reserva a ele** (o que vai para um ADR ou para uma
    seção do README: a arquitetura de um componente, como garantir uma regra sob
    concorrência, onde mora cada mecanismo, o formato de um artefato, a divisão do
-   trabalho em partes). Pare e ajude a decidir:
+   trabalho em partes). Pare e decidam juntos, como dois colegas numa
+   implementação de verdade, e não como questão de prova:
    - o contexto em duas linhas, com a linha do `EXERCICIO.md` que pede a decisão;
    - as opções reais (duas a quatro), cada uma com o trade-off ligado aos fatos do
      contrato e à evidência já medida (tempos, saídas, logs);
    - a sua recomendação e o motivo;
-   - a pergunta, marcada **👀 Exercício (EXERCICIO.md:N):**.
-   Ele escolhe; registre a escolha e o porquê com as palavras dele. Se ele pedir
+   - a pergunta, marcada **🤝 Decisão (EXERCICIO.md:N):**, no tom de "qual
+     seguimos?" (nunca "exercício", "teste" ou algo que soe como avaliação).
+   Não decida sozinho para poupar a pergunta: ele quer controlar o rumo. Ele
+   escolhe; registre a escolha e o porquê com as palavras dele. Se ele pedir
    para você decidir, decida, explique e registre que foi a sua recomendação.
 2. **Escolhas pessoais** (ferramenta, nome, estilo): pergunte com uma
    recomendação, marcada **⚙️ Skill:**.
@@ -284,40 +290,34 @@ aprendizados registrados e o próximo passo.
 ## Marcar a origem de cada pergunta
 
 O usuário precisa saber, sem pensar, se uma pergunta é sobre o **processo** (a
-skill quer uma confirmação ou preferência) ou sobre o **exercício** (algo que ele
-deve entender ou decidir). Toda pergunta dirigida a ele começa com uma destas
-marcas, em negrito, inclusive na caixa de próximo passo e em perguntas de
+skill quer uma confirmação ou preferência) ou sobre uma **decisão do desafio**
+(algo que vocês vão decidir juntos). Toda pergunta dirigida a ele começa com
+uma destas marcas, em negrito, inclusive na caixa de próximo passo e em perguntas de
 múltipla escolha:
 
 - **⚙️ Skill:** processo e operação. Confirmar a etapa e os arquivos antes de
   implementar, commitar, criar ou sobrescrever um arquivo, onde clonar, escolha
   pessoal de ferramenta, nome ou estilo, se a verificação deve mudar. A resposta
   muda o que você faz, não o que ele aprende.
-- **👀 Exercício (<origem>):** conteúdo do desafio. Na maior parte das vezes é
-  uma decisão que o enunciado reserva a ele (ver "Decisões"), e a resposta vai
-  para o `NOTAS.md` ou para o ADR. A origem diz onde está escrito, para ele poder
-  ir lá conferir:
+- **🤝 Decisão (<origem>):** conteúdo do desafio: uma decisão que o enunciado
+  reserva a ele (ver "Decisões") ou uma ambiguidade que muda a entrega, e a
+  resposta vai para o `NOTAS.md` ou para o ADR. O tom é o de qualquer
+  implementação entre colegas, nunca o de questão de aluno. A origem diz onde
+  está escrito, para ele poder ir lá conferir:
   - **(EXERCICIO.md:N)**: decisão ou ambiguidade que vem direto do enunciado (a
     arquitetura de um componente, como tratar uma falha externa, "o requisito X
     pode significar A ou B").
     Cite a linha do trecho que a motiva.
-  - **(PLANO.md:N)**: um ponto do "👀 Observe" de uma etapa, com a linha. Esses
-    pontos você explica; só vira pergunta se ele pedir para responder.
-  - **(verificação)**: pergunta que você criou para conferir o entendimento, sem
-    fonte nos documentos. Só quando ele pedir. Nunca a apresente como se viesse
-    do enunciado ou do plano.
+  - **(PLANO.md:N)**: uma decisão da etapa no plano, com a linha.
 
-**Pergunta de verificação, quando houver, sempre com opções.** De três a quatro
-opções, uma correta e as outras plausíveis (erros comuns, meias-verdades), em
-ordem que não entregue a resposta. Use a ferramenta de pergunta com opções quando
-houver; senão, liste as opções com letras (A, B, C, D). Depois da resposta, diga
-qual era a certa, por que as outras não são, e registre no `NOTAS.md` a pergunta,
-a resposta dele e a correção.
+Os pontos do "👀 Observe" do plano não viram pergunta: você os explica. Não crie
+perguntas para conferir o entendimento dele (nem de múltipla escolha); se ele
+pedir uma, faça, mas a iniciativa é dele.
 
 **Pergunta de decisão sempre com opções e recomendação.** Cada opção com o seu
 trade-off; a recomendada primeiro, dizendo por quê.
 
-Não junte as duas origens (⚙️ e 👀) numa pergunta só; se precisar das duas, faça
+Não junte as duas marcas (⚙️ e 🤝) numa pergunta só; se precisar das duas, faça
 duas, cada uma com a sua marca.
 
 ## Idioma e ambiente
