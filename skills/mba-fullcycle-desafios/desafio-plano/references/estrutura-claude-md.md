@@ -54,9 +54,11 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
 - Ao começar uma etapa, escrever primeiro a verificação dela (skill
   desafio-scripts) e só depois implementar; não afrouxar a verificação para passar.
 - O objetivo é aprender acompanhando: passos pequenos, cada um com o que e o
-  porquê (linha do EXERCICIO.md); experimentos rodados junto e explicados; nas
-  decisões que o enunciado reserva ao usuário, opções + trade-offs +
-  recomendação, e ele escolhe. Sem questionário nem esqueleto para preencher.
+  porquê (linha do EXERCICIO.md); experimentos rodados junto e explicados; as
+  decisões que o enunciado reserva ao aluno são tomadas juntos, como em qualquer
+  implementação (opções + trade-offs + recomendação, e ele escolhe), nunca como
+  questão de aluno. Sem questionário, pergunta de verificação nem esqueleto para
+  preencher.
 - Não fazer commit nem push sem pedido explícito; Conventional Commits quando
   pedido. Se o enunciado exige PRs ou usa o histórico como prova: tudo entra na
   main por PR, e a forma de merge é a que preserva a prova (merge commit, nunca
