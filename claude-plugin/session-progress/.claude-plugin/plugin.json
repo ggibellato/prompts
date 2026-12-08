@@ -1,0 +1,6 @@
+{
+  "name": "session-progress",
+  "version": "0.1.0",
+  "description": "Shows the plan progress and the tool running now above the message box, with a /progress pane of running and recent tool calls",
+  "types": "./types/index.d.ts"
+}
