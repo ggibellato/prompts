@@ -91,7 +91,9 @@ def conferir_html(trecho: str, md: str) -> bool:
         "blocos de código": (contar(r"<pre[ >]", trecho), contar(r"(?m)^`{3,}$", md) // 2),
         "code inline": (contar(r"<code[ >]", trecho) - contar(r"<pre[^>]*>\s*<code", trecho),
                         fora.count("`") // 2),
-        "negritos": (contar(r"<(strong|b)[ >]", corpo_html), corpo_md.count("**") // 2),
+        # `**` dentro de código inline (ex.: glob `src/**/*.ts`) não é negrito
+        "negritos": (contar(r"<(strong|b)[ >]", corpo_html),
+                     re.sub(r"`[^`\n]*`", "", corpo_md).count("**") // 2),
         "linhas (hr)": (contar(r"<hr[ >/]", trecho), contar(r"(?m)^---$", fora) - 1),
         "tabelas": (contar(r"<table[ >]", trecho), contar(r"(?m)^\|(-+\|)+$", fora)),
         "checkboxes": (contar(r'type="checkbox"|[☐☑]', trecho), contar(r"[☐☑]", md)),
