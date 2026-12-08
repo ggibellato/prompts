@@ -21,8 +21,9 @@ antemão. Três motivos:
 
 ## Onde e quando roda
 
-Na raiz do **clone do desafio** (a pasta que tem o starter, `EXERCICIO.md`,
-`PLANO.md` e `CLAUDE.md`). Se o clone ainda não existe, não há o que fazer aqui:
+Na raiz do **clone do desafio** (a pasta que tem o `EXERCICIO.md`, o `PLANO.md`,
+o `CLAUDE.md` e, quando o desafio tem starter, o código dele), no Linux (no
+Windows, dentro do WSL). Se o clone ainda não existe, não há o que fazer aqui:
 diga que a skill entra na etapa de setup do plano.
 
 Descubra o momento olhando `scripts/` e `.testes/progresso.json`, e confirme com o
@@ -56,7 +57,14 @@ validação" de cada etapa; ela também pode ser chamada direto.
 3. Adapte o que está marcado com `ADAPTAR` em `comum.py`: marcadores da raiz, hash
    do commit do starter (`git log --reverse` no clone; se o fork partiu de um
    commit mais novo, use o que o plano indicar), pastas protegidas, URLs e comandos
-   de subida que já existem no starter.
+   de subida que já existem no starter. **Desafio sem starter** (o repositório
+   nasce vazio): `commit_starter` fica `None`, `pastas_intocaveis` fica `[]` e a
+   checagem de protegidos vira um aviso; os comandos do produto entram no
+   `CONFIG` quando o plano os decidir. **Nomes que o enunciado manda versionar**
+   (um `CLAUDE.md` que aponta para outro arquivo, por exemplo) saem de
+   `material_pessoal` e vão para `versionados_obrigatorios`; se o conflito for com
+   `scripts/`, os scripts do produto ficam em outra pasta, decidida no plano, e
+   esta continua pessoal.
 4. Em `validar_etapas.py`, preencha `ETAPAS` com **todas** as etapas do plano
    (número, título, o que prova) e `SEM_REGRESSAO` com as de estado passageiro.
    Escreva só os métodos `etapa_0` e `etapa_1`. As demais ficam sem método: o
@@ -95,8 +103,15 @@ Copie `assets/avaliador_base.py` → `scripts/avaliador.py` e monte os passos na
 ordem em que o corretor agiria, seguindo o apêndice "Fluxo do avaliador" do plano
 e a descrição de como a entrega é avaliada no enunciado. Reaproveite as
 verificações já escritas e testadas em `comum.py` e nos `etapa_N`; aqui o trabalho
-é ordenar e cobrir o fluxo do zero (ambiente recém-subido, clone limpo), não
-escrever verificações novas.
+é ordenar e cobrir o fluxo do zero, não escrever verificações novas.
+
+"Do zero" é literal: o script clona o repositório entregue do remoto numa pasta
+vazia, fora do clone de trabalho, e segue **só o README** desse clone para achar
+endereços, credenciais e comandos. Limpar o ambiente local antes (containers,
+volumes) apaga dados: o script só faz isso com uma opção explícita
+(`--limpar-ambiente`, por exemplo), que o aluno autoriza. Os passos de interface
+que dá para reproduzir com as mesmas requisições que o navegador envia entram no
+script; os que não dá viram um roteiro manual assistido, com aviso.
 
 ## Como escrever boas verificações
 
@@ -110,7 +125,7 @@ confira conteúdo: a seção existe **e** traz o que o enunciado pede dentro del
 `comum.checar_entregaveis_sem_vocabulario_pessoal`, chamada no `etapa_1` (e,
 portanto, em toda regressão): procura "Etapa N", "escolha/aceito do/pelo usuário",
 `PLANO.md`, `NOTAS.md` e `EXERCICIO.md` nos arquivos versionados ou a versionar
-(o enunciado é citado pela seção, porque o `EXERCICIO.md` não vai para o fork). Mantenha a
+(o enunciado é citado pela seção, porque o `EXERCICIO.md` não vai para o repositório entregue). Mantenha a
 chamada ao escrever o `etapa_1` do desafio. Os textos de exemplo que um `etapa_N`
 sugere para README ou ADR seguem a mesma regra.
 
@@ -135,6 +150,15 @@ corpo, as chamadas registradas) e o `corrigir` aponta o próximo passo. Use
 `ex.aviso` para o que não dá para provar automaticamente; heurística fraca não
 vira falha.
 
+**O verificador também precisa ser verificado.** Quando uma checagem nova
+reprova, antes de culpar o produto, refaça o mesmo passo à mão (o `curl`, o
+comando do enunciado) e compare. Erros típicos do próprio script: ler um campo
+com o nome errado (o contrato diz `id`, o script lê `eventId`), um regex que
+captura mais do que devia (pares de outra parte da página), um valor do README
+lido do lugar errado (a primeira crase da linha em vez da chave). O detalhe com
+o valor observado é o que separa os dois casos em segundos; corrigir o script
+nesse caso não é afrouxar a verificação, e vale dizer isso ao aluno.
+
 **Etapas de estado passageiro não entram na regressão.** Uma etapa que confere a
 versão original (reproduzir um defeito antes de consertá-lo, por exemplo) deixa de
 valer depois que o código evolui. Liste-a em `SEM_REGRESSAO` e, dentro do método,
@@ -152,7 +176,10 @@ não apague dados e não mexa em nada fora do projeto do desafio.
 
 **Dependências de ambiente ficam explícitas.** Se algo só funciona no WSL (um
 `bash`, um caminho, uma ferramenta), escreva isso na docstring do script, na
-mensagem de erro e no `CLAUDE.md`.
+mensagem de erro e no `CLAUDE.md`. Um shell não interativo não carrega o
+gerenciador de versões do aluno (nvm, pyenv, asdf): quando o script chamar o
+comando do produto (`npm run ...`, por exemplo), rode-o por um shell de login
+(`bash -lc "<comando>"`), e não direto pelo `subprocess`.
 
 ## Marcar a origem de cada pergunta
 

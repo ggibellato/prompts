@@ -4,6 +4,11 @@ Use antes de entregar. Só biblioteca padrão.
 
 BASE GENÉRICA: copie para scripts/avaliador.py e escreva um passo para cada item
 do "Fluxo do avaliador" do PLANO.md, na ordem em que o corretor agiria.
+
+Rode-o como o corretor rodaria: num clone novo do repositório entregue (do remoto,
+numa pasta vazia, fora do clone de trabalho), lendo endereços, credenciais e
+comandos do README do clone, e não do CONFIG. É o que pega o que só existe na
+máquina de trabalho (arquivo fora do commit, volume antigo, variável de ambiente).
 """
 
 from __future__ import annotations

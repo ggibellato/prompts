@@ -36,14 +36,22 @@ for _fluxo in (sys.stdout, sys.stderr):
 
 PASTA_SCRIPTS = Path(__file__).resolve().parent
 
-# ADAPTAR: arquivos que só existem na raiz do clone do starter.
-MARCADORES_DA_RAIZ = ["<<arquivo-ou-pasta-do-starter>>"]
+# ADAPTAR: o que identifica a raiz do clone. Com starter, um arquivo que só existe nele;
+# sem starter (repositório que nasce vazio), os arquivos pessoais bastam.
+MARCADORES_DA_RAIZ = [".git", "EXERCICIO.md", "PLANO.md"]
 
 CONFIG: dict[str, Any] = {
     # ADAPTAR: hash do primeiro commit do starter e o que o enunciado proíbe alterar.
-    "commit_starter": "<<hash>>",
+    # Sem starter: None e [] (a checagem de pastas protegidas vira um aviso informativo).
+    "commit_starter": None,
     "pastas_intocaveis": [],
+    # Material pessoal, fora do Git (no .git/info/exclude, ancorado na raiz: /scripts/).
+    # Se o enunciado exigir versionar um desses nomes (ex.: um CLAUDE.md que aponta para o
+    # AGENTS.md), tire-o daqui e ponha em versionados_obrigatorios.
     "material_pessoal": ["CLAUDE.md", "EXERCICIO.md", "PLANO.md", "NOTAS.md", "scripts/"],
+    "versionados_obrigatorios": [],
+    # Pastas versionadas isentas da checagem de vocabulário (ex.: testes que leem o enunciado).
+    "isentos_vocabulario": [],
     "timeout_subida": 300,
     # ADAPTAR: URLs, comandos de subida, comando dos testes, comando do validador
     # oficial. Valores que só o aluno conhece (nomes que ele escolheu, números que
@@ -449,6 +457,9 @@ def tag_existe(tag: str) -> bool:
 def checar_starter_intacto(ex: Execucao, ref: str = "HEAD") -> None:
     """As pastas proibidas continuam idênticas ao commit original do starter."""
     base, pastas = CONFIG["commit_starter"], CONFIG["pastas_intocaveis"]
+    if not base or not pastas:
+        ex.info("sem starter ou sem pastas protegidas: nada a conferir")
+        return
     if git("cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
         ex.aviso(f"commit do starter {base} não encontrado neste clone",
                  "ajuste CONFIG['commit_starter'] em scripts/comum.py")
@@ -460,17 +471,27 @@ def checar_starter_intacto(ex: Execucao, ref: str = "HEAD") -> None:
     ex.checar(not sujos, f"nenhuma alteração local em {', '.join(pastas)}", sujos)
 
 
-def checar_material_pessoal(ex: Execucao) -> None:
-    """CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md e scripts/ ficam fora do Git."""
+def checar_material_pessoal(ex: Execucao, com_gitignore: bool = True) -> None:
+    """O material pessoal fica fora do Git (exclude ancorado na raiz); os versionados obrigatórios não."""
     exclude = raiz() / ".git" / "info" / "exclude"
-    linhas = exclude.read_text(encoding="utf-8").splitlines() if exclude.exists() else []
-    linhas = [l.strip() for l in linhas]
+    brutas = [l.strip() for l in (exclude.read_text(encoding="utf-8").splitlines() if exclude.exists() else [])
+              if l.strip() and not l.startswith("#")]
+    # Sem a barra inicial, "scripts/" também esconderia uma pasta scripts/ do produto em qualquer nível.
+    desancoradas = [l for l in brutas if any(l.rstrip("/") == m.rstrip("/") for m in CONFIG["material_pessoal"])]
+    ex.checar(not desancoradas, "linhas do material pessoal ancoradas na raiz no exclude (/scripts/, não scripts/)",
+              f"sem âncora: {desancoradas}", "prefixe essas linhas com / em .git/info/exclude")
+    linhas = [l.lstrip("/") for l in brutas]
     faltam = [m for m in CONFIG["material_pessoal"] if m not in linhas and m.rstrip("/") not in linhas]
     ex.checar(not faltam, "material pessoal listado em .git/info/exclude", f"faltam: {faltam}",
-              "acrescente essas linhas a .git/info/exclude")
+              "acrescente essas linhas a .git/info/exclude (com / no começo)")
     rastreados = git("ls-files", "--", *CONFIG["material_pessoal"]).stdout.strip()
     ex.checar(not rastreados, "nenhum arquivo pessoal rastreado pelo Git", rastreados,
               "git rm --cached <arquivo> e confira o exclude")
+    excluidos = [m for m in CONFIG["versionados_obrigatorios"] if m in linhas or m.rstrip("/") in linhas]
+    ex.checar(not excluidos, "os arquivos que o enunciado manda versionar não estão no exclude",
+              f"no exclude: {excluidos}", "tire essas linhas de .git/info/exclude")
+    if not com_gitignore:
+        return
     gitignore = raiz() / ".gitignore"
     texto = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
     ex.checar(re.search(r"(?m)^\.testes/?\s*$", texto), ".testes/ está no .gitignore", "",
@@ -540,8 +561,10 @@ def checar_entregaveis_sem_vocabulario_pessoal(ex: Execucao) -> None:
     rastreados = set(git("ls-files").stdout.split())
     novos = set(git("ls-files", "--others", "--exclude-standard").stdout.split())
     protegidas = tuple(f"{p.rstrip('/')}/" for p in CONFIG["pastas_intocaveis"])
+    isentos = set(CONFIG["versionados_obrigatorios"])
+    pastas_isentas = tuple(CONFIG["isentos_vocabulario"])
     arquivos = [a for a in sorted(rastreados | novos)
-                if not a.startswith(protegidas) and not a.endswith((".png", ".jpg", ".csv", ".json", ".jsonl", ".lock"))]
+                if a not in isentos and not a.startswith(pastas_isentas) and not a.startswith(protegidas) and not a.endswith((".png", ".jpg", ".csv", ".json", ".jsonl", ".lock"))]
     padrao = re.compile(r"\bEtapas?\s+\d|(escolha|decis[aã]o|aceit[oa]|pedido)\s+(do|pelo)\s+usu[aá]rio"
                         r"|PLANO\.md|NOTAS\.md|EXERCICIO\.md", re.I)
     achados = []

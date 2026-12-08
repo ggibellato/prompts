@@ -9,19 +9,34 @@ O aluno vai implementar o desafio etapa por etapa, com um agente ao lado que
 conduz em passos pequenos, explica cada decisão e o ajuda a tomar as que são dele
 (skill `desafio-execucao`). O objetivo não é só entregar: é **aprender os
 conceitos** que o desafio cobra, acompanhando o desenvolvimento. O
-`PLANO.md` é o roteiro que ele segue do fork até a entrega; o `CLAUDE.md` é o que
+`PLANO.md` é o roteiro que ele segue do fork (ou do repositório novo) até a entrega; o `CLAUDE.md` é o que
 qualquer sessão nova precisa saber para ajudá-lo sem reler tudo.
 
 Esta skill escreve esses dois arquivos na pasta do exercício e nada mais. Não gera
 `EXERCICIO.md` (já existe) nem `scripts/` (outra skill), e não escreve em pastas de
 outros desafios.
 
+## Onde roda
+
+No Linux (no Windows, dentro do WSL), na pasta do desafio do lado Linux — por
+exemplo, o espelho em `~/dev/...` da pasta do Windows. O plano, a execução e os
+scripts rodam todos ali; só a geração do `EXERCICIO.md` (skill
+`desafio-enunciado`) pode ter rodado no Windows, onde estão o HTML e o PDF
+salvos da plataforma. Trabalhar no Linux desde o plano evita comandos escritos
+para um sistema e executados em outro, caminhos `E:\` no `CLAUDE.md` e arquivos
+com CRLF.
+
+Se a pasta atual não tiver o `EXERCICIO.md`, procure o mesmo caminho relativo em
+`/mnt/<letra>/` (a pasta do Windows vista do WSL). Achando, copie-o para a pasta
+do Linux, confira com `file` que não veio com CRLF (se vier, converta) e diga ao
+aluno de onde veio. `PLANO.md` e `CLAUDE.md` são escritos na pasta do Linux.
+
 ## O que esta fase não faz, e por quê
 
 Esta fase só **lê e escreve documentos**. Não instale bibliotecas, não crie venv,
-não suba Docker, não chame a aplicação nem o provider, não meça nada e não escreva
-uma implementação de sondagem. Rodar o starter, comparar modelos, descobrir o
-timeout padrão de um SDK: tudo isso acontece dentro das etapas, com o aluno
+não suba Docker, não chame a aplicação nem serviços externos, não meça nada e não escreva
+uma implementação de sondagem. Rodar o starter, comparar abordagens, descobrir o
+valor padrão de uma biblioteca: tudo isso acontece dentro das etapas, com o aluno
 acompanhando, porque é ali que o resultado aparece e é explicado. Um resultado
 escrito de antemão no plano é chute (não foi medido) e chega sem o contexto que
 o torna compreensível.
@@ -29,19 +44,18 @@ o torna compreensível.
 A regra prática: o plano diz **o que ele vai descobrir e como descobrir**, não o
 que vai encontrar.
 
-- Em vez de "o SDK tem timeout de N segundos e M retries", escreva "descubra o
-  timeout e o número de retries padrão do SDK (procure as constantes no pacote
-  instalado em `<caminho>`) e compare com o limite do proxy".
-- Em vez de "use streaming na feature X", apresente as perguntas que decidem e
-  deixe a escolha como decisão da etapa, a registrar onde o enunciado mandar.
+- Em vez de afirmar um valor padrão ("a biblioteca espera N segundos e tenta M
+  vezes"), escreva onde e como descobri-lo ("procure as constantes no pacote
+  instalado em `<caminho>`") e com o que compará-lo.
+- Em vez de escolher a solução de um requisito ("use a técnica X para garantir
+  Y"), apresente as perguntas que decidem e deixe a escolha como decisão da
+  etapa, com as opções reais e a evidência que vai sustentá-la.
+- Para uma pista de infraestrutura ou de comportamento, aponte o lugar e deixe a
+  conclusão com ele ("leia, na documentação de X, a seção sobre Y"), e não "X faz
+  Z por padrão; mude o parâmetro W".
 
-- Para uma pista de infraestrutura, aponte o lugar e deixe a conclusão com ele:
-  "leia a diretiva X na documentação do proxy, inclusive como o upstream pode
-  mudar esse comportamento por resposta", e não "o proxy faz buffer por padrão;
-  mande o header Y".
-
-Ao ler o starter você vai ver respostas (o que cada modelo devolve, onde está o
-defeito proposital). Use isso para escrever boas perguntas e bons critérios de
+Ao ler o enunciado e o starter você vai ver respostas (onde está o defeito
+proposital, qual opção os critérios de aceite praticamente revelam). Use isso para escrever boas perguntas e bons critérios de
 verificação, sem transcrever a resposta. O teste é simples: se o enunciado trata o
 ponto como pista, fricção ou "descubra", o plano não traz o resultado.
 
@@ -61,10 +75,16 @@ a skill `desafio-enunciado` primeiro. Levante, para usar depois:
 - a "Ordem de execução sugerida", se existir;
 - como a entrega é avaliada (o fluxo do corretor).
 
-### 2. Ler o starter
+### 2. Ler o starter (se houver)
 
-Clone o repositório base indicado no enunciado numa pasta temporária (scratchpad),
-só para **ler**: código, exemplos, contratos, README dos componentes, compose,
+Alguns desafios partem de um starter (um repositório de que o aluno faz fork);
+outros começam de um repositório vazio, criado pelo aluno. Sem starter, pule este
+passo: não há hash a anotar nem arquivos protegidos (a não ser os que o próprio
+enunciado nomear), as versões e os comandos saem das decisões do grupo 2 (passo 3)
+e a Etapa 0 cria o repositório em vez de fazer fork.
+
+Com starter, clone o repositório base indicado no enunciado numa pasta temporária
+(scratchpad), só para **ler**: código, exemplos, contratos, README dos componentes, compose,
 Dockerfiles, arquivos de dependências e o validador oficial, se houver. Anote o
 hash do commit do starter (os scripts vão usá-lo para provar que os arquivos
 protegidos não mudaram).
@@ -99,8 +119,8 @@ Antes de escrever, classifique cada escolha em um de três grupos:
    antes de escrever qualquer arquivo. O critério é: as alternativas levariam a
    etapas, comandos ou serviços diferentes em boa parte do plano? Costuma ser o
    caso de stack e linguagem quando são livres, da ferramenta central que o
-   enunciado deixa a critério, do ambiente (Windows ou WSL) e do gerenciador de
-   dependências. Em geral são de duas a quatro perguntas.
+   enunciado deixa a critério e do gerenciador de dependências. O ambiente não
+   entra aqui: o plano e a execução rodam no Linux (no Windows, no WSL). Em geral são de duas a quatro perguntas.
 3. **Decisão que é o próprio objeto do exercício** (a arquitetura que ele precisa
    justificar num ADR, o modo de execução de cada feature): não pergunte e não
    decida agora. Vira "decisão da etapa N", com as opções reais, o trade-off de
@@ -139,8 +159,9 @@ pontos que mais pesam na qualidade:
   cobre README, fluxo do avaliador e entrega (em uma etapa ou em duas, se o README
   for grande).
 - **Etapa 0 é leitura, já dentro do clone; a prática começa depois do setup.** A
-  Etapa 0 abre com o mínimo para ter o starter local: fork, clone, cópia do
-  material pessoal, `.git/info/exclude` e `NOTAS.md` (ver "Regras da Etapa 0" em
+  Etapa 0 abre com o mínimo para ter o repositório local: fork e clone do starter
+  (ou, sem starter, o repositório novo criado e clonado), cópia do material
+  pessoal, `.git/info/exclude` e `NOTAS.md` (ver "Regras da Etapa 0" em
   `references/estrutura-plano.md`). O resto do setup (ferramentas, dependências,
   `.gitignore`, base de `scripts/`) fica na Etapa 1. Se o primeiro item da ordem
   sugerida do enunciado já manda subir o ambiente ou chamar algo, ele vira a
@@ -160,7 +181,7 @@ pontos que mais pesam na qualidade:
   é o aluno. Quando um rascunho precisar apontar para algo que vem depois,
   aponte para o documento ou a decisão ("a política de fallback", "o ADR de
   execução"), não para o número da etapa. O mesmo vale para o `EXERCICIO.md`:
-  ele fica fora do fork, então o texto dos entregáveis cita a seção do enunciado
+  ele fica fora do repositório entregue, então o texto dos entregáveis cita a seção do enunciado
   ("enunciado, requisito 3"), e não `EXERCICIO.md:213`. No plano e no
   `NOTAS.md`, a linha do `EXERCICIO.md` continua sendo a referência.
 - **Tamanho que se lê.** Um desafio costuma caber em 10 a 20 etapas de 30 a 45
@@ -183,6 +204,19 @@ pontos que mais pesam na qualidade:
   preciso o bastante para virar verificação automática (o que chamar, o que
   esperar, em quanto tempo), e os comandos manuais garantem que o plano serve
   mesmo sem os scripts.
+- **Nomes do material pessoal que o enunciado exige no Git.** Se o enunciado manda
+  versionar um arquivo com nome do material pessoal (um `CLAUDE.md` que aponta
+  para o arquivo de entrada dos agentes, uma pasta `scripts/` do próprio
+  produto), aponte o conflito no plano e resolva assim: o que o enunciado exige é
+  versionado com o nome exigido; o material pessoal que colidia muda de lugar ou
+  de nome (os scripts do produto vão para outra pasta, e a `scripts/` continua
+  pessoal). Diga isso na Etapa 0 (o `exclude`) e no `CLAUDE.md`.
+- **Entrega por branches e PRs.** Se o enunciado exige PRs, branches ou usa o
+  histórico de commits como prova (commits sobrepostos, commit avaliado na
+  `main`), o plano diz a partir de que etapa tudo entra por PR e qual forma de
+  merge preserva a prova: com merge commit os commits da branch ficam na história
+  da `main`; squash e rebase os reescrevem. Nada disso é decidido de passagem na
+  hora do merge.
 - **Etapas que retratam um estado passageiro** (diagnóstico da versão original,
   antes de uma tag) dizem isso com clareza: a verificação delas deixa de valer
   depois que o código evolui.
@@ -205,8 +239,10 @@ Releia os dois arquivos conferindo:
   etapa?
 - alguma etapa entrega a resposta de algo que o enunciado manda descobrir ou
   decidir?
-- todo comando existe no starter ou no enunciado (nomes de serviço, portas,
-  caminhos, tags)?
+- todo comando existe no starter, no enunciado ou numa decisão já tomada (nomes
+  de serviço, portas, caminhos, tags)?
+- algum exemplo, comando ou caminho foi escrito para o Windows, quando o plano
+  roda no Linux?
 - a lista de arquivos protegidos está exata e aparece na Etapa 1 e no CLAUDE.md?
 - algum texto que o plano manda pôr num entregável (ADR, README, comentário)
   cita "Etapa N", "o usuário" ou `EXERCICIO.md`?
