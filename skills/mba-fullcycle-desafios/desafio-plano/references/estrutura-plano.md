@@ -69,7 +69,9 @@ Uma tabela `# | Etapa | Conceito principal | Critérios que passam a valer`.
 - **Etapas seguintes**: implementação incremental, na "Ordem de execução sugerida"
   do enunciado quando ela existir.
 - **Etapa final**: fluxo completo do avaliador (é aqui que `scripts/avaliador.py`
-  é montado), README e preparação da entrega.
+  é montado), README e preparação da entrega. Antes de entregar, uma verificação
+  independente numa sessão nova, de preferência com outro modelo (skill
+  `desafio-verificacao-final`), que lê só o enunciado e o repositório entregue.
 
 Se o starter tiver validador oficial: como executá-lo, o que cada verificação
 valida e quais passam a valer em cada etapa. Se não tiver, numere os critérios de
