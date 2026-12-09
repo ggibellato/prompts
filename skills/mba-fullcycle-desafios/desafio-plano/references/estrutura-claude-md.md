@@ -16,7 +16,7 @@ enunciado; o que está no `PLANO.md` é referenciado, não repetido.
   pasta do exercício na Etapa 0; dali em diante vale a cópia do clone).
 - Onde está o clone (caminho no Linux; no Windows, no WSL) e de onde veio o
   material (a pasta do desafio do lado Linux; o `EXERCICIO.md`, se foi gerado no
-  Windows, em `/mnt/<letra>/...`).
+  Windows, em `/mnt/<letra>/...`, com a letra conferida, não suposta).
 - Nomes fixos: CLAUDE.md, EXERCICIO.md, PLANO.md, NOTAS.md (NOTAS.md é o diário
   de progresso).
 - Scripts de validação em scripts/; progresso das validações em .testes/.
