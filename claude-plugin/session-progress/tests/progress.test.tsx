@@ -481,3 +481,94 @@ test('a finished skill starts folded and a click unfolds and folds it', async ($
     await ui.unmount()
   }
 })
+
+test('background work with no task id is ended by the call id its notification names', async ($, on) => {
+  let watchId = ''
+  on('tool.call', { tool: 'Bash' }, (_, e, next) => {
+    if (e.command === 'watch') watchId = e.tool_use_id
+
+    return next(e)
+  })
+  engine(on)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'watch', description: 'Watch the log', run_in_background: true } as never)
+  await $.tool.call({ tool: 'Bash', command: 'bg', description: 'Run the tests', run_in_background: true } as never)
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^ {2}Watch the log/ })).toBeDefined()
+  await ui.unmount()
+
+  await $.prompt.submit({
+    text: `<task-notification><task-id>x</task-id><tool-use-id>${watchId}</tool-use-id><status>failed</status></task-notification>`,
+    wait: false, origin: { kind: 'task-notification' },
+  } as never)
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^ {2}Watch the log/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^ {2}Run the tests/ })).toBeDefined()
+  await ui.unmount()
+  expect(toasts).toEqual(['✗ Bash · Watch the log failed in the background'])
+})
+
+test('a task id is matched whole, not as part of a longer id', async ($, on) => {
+  engine(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'bg', description: 'Run the tests', run_in_background: true } as never)
+
+  await $.prompt.submit({
+    text: '<task-notification><task-id>bash-12</task-id><status>completed</status></task-notification>',
+    wait: false, origin: { kind: 'task-notification' },
+  } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('calls after the turn that loaded a skill are not drawn under it', async ($, on) => {
+  engine(on)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  await $.turn.start({ text: '/end-of-day', turnId: 't1' })
+  await $.tool.call({ tool: 'Skill', skill: 'end-of-day' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'git log', description: 'List commits' })
+  await $.turn.complete({ answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't1', reason: 'answer' } as never)
+
+  await $.turn.start({ text: 'notification', turnId: 't2' })
+  await $.tool.call({ tool: 'Glob', pattern: '*.md' } as never)
+
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 80 }, surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.text)).toEqual([
+    '▸ ✓ ⌕ Glob 0s · *.md',
+    '▸ ✓ ★ Skill 0s · end-of-day · 1 call',
+  ])
+  await ui.unmount()
+})
+
+test('a refused task-list update leaves the plan as it was', async ($, on) => {
+  on('tool.call', { tool: 'mcp__ccd_turn__update_plan' }, (_, e, next) =>
+    (e as { advance?: boolean }).advance ? { deny: 'refused' } : next(e))
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({
+    tool: 'mcp__ccd_turn__update_plan',
+    items: [
+      { content: 'Read the code', status: 'in_progress' },
+      { content: 'Write the change', status: 'pending' },
+    ],
+  } as never)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', advance: true } as never)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Read the code/ }))?.text).toBe('● Read the code')
+  expect((await ui.find({ type: 'Text', text: /Write the change/ }))?.text).toBe('○ Write the change')
+  await ui.unmount()
+})
