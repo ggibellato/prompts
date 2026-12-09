@@ -30,6 +30,7 @@ export type FinishedCall = {
 
 export type BackgroundTask = {
   id: string
+  toolUseId: string
   kind: string
   label: string
   startedAt: number
