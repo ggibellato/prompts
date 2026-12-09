@@ -306,14 +306,30 @@ remoto):
    remova as cópias extras.
 2. **Verificação final independente** (skill `desafio-verificacao-final`): numa
    sessão nova ou, se ele pedir aqui, delegada a um subagente novo (ver a skill).
-3. **Sincronizar com o Windows**, se houver o espelho em `/mnt/<letra>/`. Se a
-   pasta de cursos tiver um script de comparação do usuário (por exemplo,
-   `comparar_linux_windows.py` na raiz dela), use-o em vez de `diff` improvisado,
-   com um `--output` próprio para não sobrescrever um relatório anterior. O que
-   for copiado para um clone do lado Windows leva junto as linhas do
-   `.git/info/exclude` (lá ele costuma estar vazio, e o material pessoal
-   apareceria como não rastreado). Pergunte antes de copiar e rode a comparação
-   de novo depois.
+3. **Sincronizar com o Windows**, se houver o espelho em `/mnt/<letra>/`. Nesta
+   ordem, sem pular o primeiro passo:
+   1. **Achar o script de comparação do usuário.** Procure
+      `comparar_linux_windows.py` subindo a partir da pasta do desafio até a raiz
+      da pasta de cursos (por exemplo `~/dev/fullcycle-mba-ai/`, acima de
+      `material-do-curso/`), e não só na pasta do desafio ou em
+      `material-do-curso/`: `ls <pasta>/comparar_linux_windows.py` em cada nível.
+   2. **Comparar antes de copiar qualquer coisa**, para ter a foto de como os
+      dois lados estão: `python3 comparar_linux_windows.py --linux <pasta do
+      desafio no Linux> --windows <a mesma no /mnt/<letra>/> --output
+      relatorio-comparacao-<desafio>.txt`, rodado da pasta onde o script está,
+      com um `--output` próprio para não sobrescrever um relatório anterior.
+      Mostre ao aluno o que só existe de um lado e o que tem conteúdo diferente
+      (um arquivo do Windows mais novo ou diferente seria sobrescrito pela
+      cópia). Sem o script, use `diff -rq` e diga que foi esse o caso.
+   3. **Perguntar e copiar**, com base no relatório: o que vai e o que fica. O
+      `.env` não vai, a menos que ele peça. O que for copiado para um clone do
+      lado Windows leva junto as linhas do `.git/info/exclude` (lá ele costuma
+      estar vazio, e o material pessoal apareceria como não rastreado).
+   4. **Comparar de novo** com o mesmo comando e relatar: o que ficou só de um
+      lado é esperado (`.env` e `var/` só no Linux, o HTML e o PDF do enunciado
+      só no Windows)? Um clone feito pelo Git do Windows aparece no WSL com tudo
+      modificado só por CRLF: confira com `git diff --ignore-cr-at-eol --stat`
+      antes de concluir que há diferença de conteúdo, e não mexa nele.
 
 ## Formato da resposta em cada etapa
 
