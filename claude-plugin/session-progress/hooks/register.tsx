@@ -1,0 +1,711 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, Timer, ToolCallInput } from 'claude-code'
+
+import type { BackgroundTask, FinishedCall, RunningCall, SkillRef, Step, StepStatus } from '../types'
+
+const PANE = 'progress'
+const TITLE = '🏃 Progress'
+const PLAN_TOOL = /(^|__)update_plan$/
+const WRAP_UP_TOOL = /(^|__)wrap_up$/
+const STOP_TOOL = /^(TaskStop|KillShell|KillBash)$/
+const RECENT_KEPT = 50
+const TICK_MS = 500
+const SLOW_MS = 60_000
+const VERY_SLOW_MS = 300_000
+const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+
+const plan = atom({ plugin: 'session-progress', key: 'plan' } as const, [], {
+  shape: 'plan-1',
+})
+const running = atom(
+  { plugin: 'session-progress', key: 'running' } as const,
+  [],
+  { shape: 'running-2' },
+)
+const recent = atom({ plugin: 'session-progress', key: 'recent' } as const, [], {
+  shape: 'recent-2',
+})
+const expanded = atom(
+  { plugin: 'session-progress', key: 'expanded' } as const,
+  [],
+  { shape: 'expanded-1' },
+)
+const turnCount = atom(
+  { plugin: 'session-progress', key: 'turnCount' } as const,
+  { calls: 0, failures: 0 },
+  { shape: 'turn-1' },
+)
+const contextFill = atom(
+  { plugin: 'session-progress', key: 'context' } as const,
+  { window: 0 },
+  { shape: 'context-2' },
+)
+const background = atom(
+  { plugin: 'session-progress', key: 'background' } as const,
+  [],
+  { shape: 'background-1' },
+)
+const activeSkill = atom(
+  { plugin: 'session-progress', key: 'skill' } as const,
+  null as SkillRef | null,
+  { shape: 'skill-1' },
+)
+const flippedGroups = atom(
+  { plugin: 'session-progress', key: 'flippedGroups' } as const,
+  [],
+  { shape: 'groups-1' },
+)
+const now = atom({ plugin: 'session-progress', key: 'now' } as const, 0)
+
+let ticker: Timer | undefined
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'progress',
+      description: 'Open the session progress pane',
+    })
+    const started = await next(e)
+    await refreshContext($)
+
+    return started
+  })
+
+  on('command.run', { command: 'progress' }, async $ => {
+    const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE })
+
+    return {
+      text: isPlaced
+        ? 'Progress pane opened.'
+        : 'This surface does not show panes.',
+    }
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (PLAN_TOOL.test(e.tool)) {
+      await update($, plan, steps => applyPlanUpdate(steps, args(e)))
+
+      return next(e)
+    }
+    if (WRAP_UP_TOOL.test(e.tool)) {
+      await update($, plan, steps =>
+        steps.map(s => ({ ...s, status: 'completed' })),
+      )
+
+      return next(e)
+    }
+
+    const startedAt = await $.clock.now()
+    const isSkill = shortToolName(e.tool) === 'Skill'
+    const parent = e.agentId === undefined && !isSkill ? await read($, activeSkill) : null
+    const call: RunningCall = {
+      id: e.tool_use_id,
+      tool: shortToolName(e.tool),
+      label: labelOf(e),
+      details: detailsOf(e),
+      startedAt,
+      isAgent: e.agentId !== undefined,
+      ...(parent ? { parentId: parent.id, skill: parent.name } : {}),
+    }
+    await update($, now, () => startedAt)
+    await update($, running, list => [...list, call])
+    showStatus($, [call])
+    startTicker($)
+
+    let hasFailed = true
+    let backgroundId: string | undefined
+    try {
+      const ran = await next(e)
+      hasFailed = ran.deny !== undefined || ran.isError === true
+      backgroundId = hasFailed ? undefined : backgroundIdOf(e, ran.result)
+
+      return ran
+    } finally {
+      const ms = (await $.clock.now()) - startedAt
+      const done: FinishedCall = {
+        id: call.id,
+        tool: call.tool,
+        label: call.label,
+        details: call.details,
+        ms,
+        hasFailed,
+        isAgent: call.isAgent,
+        isBackground: backgroundId !== undefined,
+        ...(call.parentId ? { parentId: call.parentId, skill: call.skill } : {}),
+      }
+      const left = await update($, running, list =>
+        list.filter(one => one.id !== call.id),
+      )
+      await update($, recent, list => [done, ...list].slice(0, RECENT_KEPT))
+      if (backgroundId !== undefined) {
+        const task: BackgroundTask = { id: backgroundId, kind: call.tool, label: call.label, startedAt }
+        await update($, background, list =>
+          list.some(one => one.id === task.id) ? list : [...list, task],
+        )
+      }
+      if (isSkill && !hasFailed && e.agentId === undefined) {
+        await update($, activeSkill, () => ({ id: call.id, name: call.label }))
+      }
+      if (STOP_TOOL.test(e.tool) && !hasFailed) {
+        await finishBackground($, JSON.stringify(args(e)), false)
+      }
+      await update($, turnCount, t => ({
+        calls: t.calls + 1,
+        failures: t.failures + (hasFailed ? 1 : 0),
+      }))
+      showStatus($, left)
+      alertWhenDone($, done)
+      if (left.length === 0 && (await read($, background)).length === 0) stopTicker()
+      if (!call.isAgent) await refreshContext($)
+    }
+  }).catch(($, e, next) => next(e))
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.origin.kind === 'task-notification') await finishBackground($, e.text)
+    if (e.origin.kind === 'composer') await update($, activeSkill, () => null)
+
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      await update($, turnCount, () => ({ calls: 0, failures: 0 }))
+    }
+
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const ran = await next(e)
+    if (e.agentId !== undefined) return ran
+    await refreshContext($)
+    const count = await read($, turnCount)
+    if (count.calls === 0) return ran
+
+    return { ...ran, text: turnSummary(e.durationMs, count.calls, count.failures) }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const steps = await read($, plan)
+    const calls = await read($, running)
+    const tasks = await read($, background)
+    const isPlanOpen = steps.some(s => s.status !== 'completed')
+    const isBusy = calls.length > 0 || tasks.length > 0 || (e.props.isWorking && isPlanOpen)
+    if (e.props.hasSurvey || !isBusy) {
+      return next(e)
+    }
+
+    const { Box, Text } = $.ui.resolve(e)
+    const at = await read($, now)
+    const call = calls.at(-1)
+    const task = tasks[0]
+    const doneCount = steps.filter(s => s.status === 'completed').length
+    const width = Math.max(30, e.props.bodyColumns ?? 80)
+
+    return (
+      <Box>
+        <Text>
+          {steps.length > 0 ? (
+            <Text>
+              <Text color="success">{bar(doneCount, steps.length, 10)}</Text>
+              <Text tabular>{` ${doneCount}/${steps.length}  `}</Text>
+            </Text>
+          ) : (
+            ''
+          )}
+          {call ? (
+            <Text>
+              {call.skill ? <Text color="claude">{`★ ${clip(call.skill, 24)} › `}</Text> : ''}
+              <Text color="warning">{`${spinnerAt(at)} `}</Text>
+              <Text color={toolStyle(call.tool).color} weight="semibold">
+                {`${toolStyle(call.tool).icon} ${call.tool}`}
+              </Text>{' '}
+              <Text
+                tabular
+                color={timerColor(at - call.startedAt)}
+                dimColor={timerColor(at - call.startedAt) === undefined}
+              >
+                {duration(Math.max(0, at - call.startedAt))}
+              </Text>
+              {call.label ? ` · ${clip(call.label, width - call.tool.length - 30)}` : ''}
+            </Text>
+          ) : task ? (
+            <Text>
+              <Text color="suggestion">{`${spinnerAt(at)} `}</Text>
+              <Text dimColor>{`${tasks.length} in background · `}</Text>
+              <Text weight="semibold">{task.kind}</Text>{' '}
+              <Text
+                tabular
+                color={timerColor(at - task.startedAt)}
+                dimColor={timerColor(at - task.startedAt) === undefined}
+              >
+                {duration(Math.max(0, at - task.startedAt))}
+              </Text>
+              {task.label ? ` · ${clip(task.label, width - task.kind.length - 45)}` : ''}
+            </Text>
+          ) : (
+            <Text dimColor>thinking</Text>
+          )}
+        </Text>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const steps = await read($, plan)
+    const calls = await read($, running)
+    const tasks = await read($, background)
+    const finished = await read($, recent)
+    const open = new Set(await read($, expanded))
+    const flipped = new Set(await read($, flippedGroups))
+    const current = await read($, activeSkill)
+    const isGroupOpen = (id: string) => (id === current?.id) !== flipped.has(id)
+    const toggleGroup = (id: string) => () =>
+      update($, flippedGroups, list =>
+        list.includes(id) ? list.filter(one => one !== id) : [...list, id].slice(-50),
+      )
+    const at = await read($, now)
+    const toggle = (id: string) => () =>
+      update($, expanded, list =>
+        list.includes(id) ? list.filter(one => one !== id) : [...list, id].slice(-20),
+      )
+    const detailBox = (id: string, details: string[]) =>
+      open.has(id) ? (
+        <Box key={`${id}-details`} flexDirection="column" paddingLeft={4}>
+          {details.length === 0 ? (
+            <Text dimColor>No details.</Text>
+          ) : (
+            details.map(line => <Text dimColor>{line}</Text>)
+          )}
+        </Box>
+      ) : null
+    const width = Math.max(20, e.props.bodyColumns ?? 40)
+    const doneCount = steps.filter(s => s.status === 'completed').length
+    const fill = await read($, contextFill)
+    const room = Math.max(
+      3,
+      (e.viewport?.rows ?? 30) - steps.length - calls.length - tasks.length * 2 - 12,
+    )
+
+    return (
+      <Box flexDirection="column" gap={1}>
+        <Box flexDirection="column">
+          <Text weight="semibold">Context</Text>
+          {fill.percent === undefined || fill.tokens === undefined ? (
+            <Text dimColor>Measured after the next reply.</Text>
+          ) : (
+            <Box flexDirection="column">
+              <Text>
+                <Text color={fillColor(fill.percent)}>{bar(fill.percent, 100, 20)}</Text>
+                <Text tabular>{` ${fill.percent}%`}</Text>
+                <Text dimColor>{` · ${tokens(fill.tokens)} of ${tokens(fill.window)}`}</Text>
+              </Text>
+            </Box>
+          )}
+        </Box>
+
+        <Box flexDirection="column">
+          <Text weight="semibold">Plan</Text>
+          {steps.length === 0 ? (
+            <Text dimColor>No task list in this session yet.</Text>
+          ) : (
+            <Box flexDirection="column">
+              <Text>
+                <Text color="success">{bar(doneCount, steps.length, 20)}</Text>{' '}
+                <Text tabular>{`${doneCount} of ${steps.length} done`}</Text>
+              </Text>
+              {steps.map(step => (
+                <Text
+                  dimColor={step.status === 'completed'}
+                  weight={step.status === 'in_progress' ? 'semibold' : undefined}
+                >
+                  {STEP_MARK[step.status]} {clip(step.content, width - 3)}
+                </Text>
+              ))}
+            </Box>
+          )}
+        </Box>
+
+        <Box flexDirection="column">
+          <Text weight="semibold">Running now</Text>
+          {calls.length === 0 ? (
+            <Text dimColor>Nothing running.</Text>
+          ) : (
+            calls.map(call => (
+              <Box key={`${call.id}-row`} flexDirection="column">
+                <Button key={call.id} plain onPress={toggle(call.id)}>
+                  {open.has(call.id) ? '▾ ' : '▸ '}
+                  <Text color="warning">{`${spinnerAt(at)} `}</Text>
+                  <Text color={toolStyle(call.tool).color} weight="semibold">
+                    {`${toolStyle(call.tool).icon} ${call.tool}`}
+                  </Text>
+                  {call.isAgent ? ' (agent) ' : ' '}
+                  <Text
+                    tabular
+                    color={timerColor(at - call.startedAt)}
+                    dimColor={timerColor(at - call.startedAt) === undefined}
+                  >
+                    {duration(Math.max(0, at - call.startedAt))}
+                  </Text>
+                </Button>
+                {open.has(call.id)
+                  ? detailBox(call.id, call.details)
+                  : call.label
+                    ? <Text dimColor>    {clip(call.label, width - 4)}</Text>
+                    : null}
+                {call.skill ? <Text color="claude">{`    in ★ ${clip(call.skill, width - 9)}`}</Text> : null}
+              </Box>
+            ))
+          )}
+        </Box>
+
+        {tasks.length > 0 ? (
+          <Box flexDirection="column">
+            <Text weight="semibold">In background</Text>
+            {tasks.map(task => (
+              <Box key={`${task.id}-bg`} flexDirection="column">
+                <Text>
+                  <Text color="suggestion">{`${spinnerAt(at)} `}</Text>
+                  <Text weight="semibold">{task.kind}</Text>{' '}
+                  <Text
+                    tabular
+                    color={timerColor(at - task.startedAt)}
+                    dimColor={timerColor(at - task.startedAt) === undefined}
+                  >
+                    {duration(Math.max(0, at - task.startedAt))}
+                  </Text>
+                </Text>
+                {task.label ? <Text dimColor>  {clip(task.label, width - 2)}</Text> : null}
+              </Box>
+            ))}
+          </Box>
+        ) : null}
+
+        <Box flexDirection="column">
+          <Text weight="semibold">Recent</Text>
+          {finished.length === 0 ? (
+            <Text dimColor>No tool calls yet.</Text>
+          ) : (
+            recentTree(finished, isGroupOpen).slice(0, room).map(({ call, branch, kids }) => (
+              <Box key={`${call.id}-row`} flexDirection="column">
+                <Button key={call.id} plain onPress={kids > 0 ? toggleGroup(call.id) : toggle(call.id)}>
+                  {branch ? <Text dimColor>{`  ${branch}`}</Text> : ''}
+                  {(kids > 0 ? isGroupOpen(call.id) : open.has(call.id)) ? '▾ ' : '▸ '}
+                  <Text color={call.hasFailed ? 'error' : call.isBackground ? 'suggestion' : 'success'}>
+                    {call.hasFailed ? '✗' : call.isBackground ? '◌' : '✓'}
+                  </Text>
+                  <Text color={toolStyle(call.tool).color}>
+                    {` ${toolStyle(call.tool).icon} ${call.tool}`}
+                  </Text>
+                  <Text dimColor={!call.hasFailed}>
+                    {`${call.isAgent ? ' (agent)' : ''}${call.isBackground ? ' (background)' : ''} `}
+                  </Text>
+                  <Text
+                    tabular
+                    color={timerColor(call.ms)}
+                    dimColor={timerColor(call.ms) === undefined}
+                  >
+                    {duration(call.ms)}
+                  </Text>
+                  <Text dimColor={!call.hasFailed}>
+                    {call.label ? ` · ${clip(call.label, width - call.tool.length - branch.length - (kids > 0 ? 30 : 20))}` : ''}
+                  </Text>
+                  {kids > 0 ? <Text dimColor>{` · ${kids} call${kids === 1 ? '' : 's'}`}</Text> : ''}
+                </Button>
+                {kids > 0 ? null : detailBox(call.id, call.details)}
+              </Box>
+            ))
+          )}
+        </Box>
+      </Box>
+    )
+  })
+}
+
+type ToolStyle = { icon: string; color: string }
+
+const SESSION_TOOLS = /^(SendMessage|send_message|start_session|hand_off_to_session|dismiss_task)$/
+
+export function toolStyle(tool: string): ToolStyle {
+  if (tool === 'Bash' || tool === 'PowerShell') return { icon: '$', color: 'bashBorder' }
+  if (tool === 'Read') return { icon: '≡', color: 'suggestion' }
+  if (tool === 'Edit' || tool === 'Write' || tool === 'NotebookEdit') return { icon: '✎', color: 'autoAccept' }
+  if (tool === 'Grep' || tool === 'Glob') return { icon: '⌕', color: 'permission' }
+  if (tool === 'Skill') return { icon: '★', color: 'claude' }
+  if (tool === 'Agent') return { icon: '◆', color: 'merged' }
+  if (tool === 'WebFetch' || tool === 'WebSearch') return { icon: '⊕', color: 'ide' }
+  if (SESSION_TOOLS.test(tool)) return { icon: '⇄', color: 'planMode' }
+
+  return { icon: '•', color: 'remember' }
+}
+
+type TreeRow = { call: FinishedCall; branch: string; kids: number }
+
+export function recentTree(calls: FinishedCall[], isOpen: (id: string) => boolean = () => true): TreeRow[] {
+  const ids = new Set(calls.map(c => c.id))
+  const isChild = (c: FinishedCall) => c.parentId !== undefined && ids.has(c.parentId)
+  const rows: TreeRow[] = []
+  for (const call of calls) {
+    if (isChild(call)) continue
+    const kids = calls.filter(c => c.parentId === call.id).reverse()
+    rows.push({ call, branch: '', kids: kids.length })
+    if (!isOpen(call.id)) continue
+    kids.forEach((kid, i) => rows.push({ call: kid, branch: i === kids.length - 1 ? '└ ' : '├ ', kids: 0 }))
+  }
+
+  return rows
+}
+
+const STEP_MARK: Record<StepStatus, string> = {
+  completed: '✓',
+  in_progress: '●',
+  pending: '○',
+}
+
+function backgroundIdOf(e: ToolCallInput, result: unknown): string | undefined {
+  const fields = (result ?? {}) as Record<string, unknown>
+  const idOf = (key: string) =>
+    typeof fields[key] === 'string' && fields[key] !== '' ? (fields[key] as string) : undefined
+  if (idOf('backgroundTaskId')) return idOf('backgroundTaskId')
+  if (args(e).run_in_background !== true) return undefined
+
+  return idOf('taskId') ?? idOf('task_id') ?? idOf('agentId') ?? idOf('agent_id') ?? e.tool_use_id
+}
+
+async function finishBackground($: EngineInterface, text: string, shouldAlert = true): Promise<void> {
+  const before = await read($, background)
+  const finished = before.filter(task => text.includes(task.id))
+  if (finished.length === 0) return
+  const left = await update($, background, list =>
+    list.filter(task => !finished.some(one => one.id === task.id)),
+  )
+  if (shouldAlert) {
+    for (const task of finished) {
+      $.ui.toast(`✓ ${task.kind}${task.label ? ` · ${clip(task.label, 50)}` : ''} finished in the background`)
+    }
+  }
+  if (left.length === 0 && (await read($, running)).length === 0) stopTicker()
+}
+
+async function refreshContext($: EngineInterface): Promise<void> {
+  try {
+    const { context } = await $.session.usage()
+    await update($, contextFill, () => ({
+      tokens: context.tokens,
+      window: context.window,
+      percent: context.percent,
+    }))
+  } catch {
+    return
+  }
+}
+
+function fillColor(percent: number): 'success' | 'warning' | 'error' {
+  if (percent >= 85) return 'error'
+  if (percent >= 60) return 'warning'
+
+  return 'success'
+}
+
+export function tokens(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  if (count >= 1_000) return `${Math.round(count / 1_000)}k`
+
+  return String(count)
+}
+
+function spinnerAt(at: number): string {
+  return SPINNER[Math.floor(at / TICK_MS) % SPINNER.length] ?? '●'
+}
+
+function timerColor(ms: number): 'warning' | 'error' | undefined {
+  if (ms >= VERY_SLOW_MS) return 'error'
+  if (ms >= SLOW_MS) return 'warning'
+
+  return undefined
+}
+
+function alertWhenDone($: EngineInterface, call: FinishedCall): void {
+  if (call.isAgent) return
+  const what = `${call.tool}${call.label ? ` · ${clip(call.label, 50)}` : ''}`
+  if (call.hasFailed) {
+    $.ui.toast(`✗ ${what} failed`)
+  } else if (call.ms >= SLOW_MS) {
+    $.ui.toast(`✓ ${what} finished in ${duration(call.ms)}`)
+  }
+}
+
+export function turnSummary(ms: number, calls: number, failures: number): string {
+  const failed = failures > 0 ? ` · ${failures} failed` : ''
+
+  return `⏱ ${duration(ms)} · ${calls} tool call${calls === 1 ? '' : 's'}${failed}`
+}
+
+function startTicker($: EngineInterface): void {
+  if (ticker) return
+  ticker = $.clock.every(TICK_MS, () => {
+    void $.clock.now().then(t => update($, now, () => t))
+  })
+}
+
+function stopTicker(): void {
+  ticker?.cancel()
+  ticker = undefined
+}
+
+function showStatus($: EngineInterface, calls: RunningCall[]): void {
+  const last = calls.at(-1)
+  $.ui.status(
+    last ? clip(`● ${last.tool}${last.label ? `: ${last.label}` : ''}`, 60) : undefined,
+  )
+}
+
+function args(e: ToolCallInput): Record<string, unknown> {
+  return e as unknown as Record<string, unknown>
+}
+
+export function applyPlanUpdate(
+  steps: Step[],
+  input: Record<string, unknown>,
+): Step[] {
+  let next = steps
+  if (Array.isArray(input.items)) {
+    next = input.items
+      .filter(
+        (item): item is { content: string; status?: string } =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as { content?: unknown }).content === 'string',
+      )
+      .map(item => ({ content: item.content, status: toStatus(item.status) }))
+  }
+  if (input.advance === true) {
+    const current = next.findIndex(s => s.status === 'in_progress')
+    const following = next.findIndex(
+      (s, i) => i > current && s.status === 'pending',
+    )
+    next = next.map((s, i) =>
+      i === current
+        ? { ...s, status: 'completed' }
+        : i === following
+          ? { ...s, status: 'in_progress' }
+          : s,
+    )
+  }
+  if (Array.isArray(input.done)) {
+    const done = new Set(input.done.filter(n => typeof n === 'number'))
+    next = next.map((s, i) => (done.has(i + 1) ? { ...s, status: 'completed' } : s))
+  }
+  if (typeof input.start === 'number') {
+    const start = input.start
+    next = next.map((s, i) => (i + 1 === start ? { ...s, status: 'in_progress' } : s))
+  }
+
+  return next
+}
+
+function toStatus(value: unknown): StepStatus {
+  return value === 'completed' || value === 'in_progress' ? value : 'pending'
+}
+
+export function shortToolName(tool: string): string {
+  const parts = tool.split('__')
+
+  return tool.startsWith('mcp__') && parts.length >= 3
+    ? (parts.at(-1) ?? tool)
+    : tool
+}
+
+export function labelOf(e: ToolCallInput): string {
+  const a = args(e)
+  const text = (key: string) =>
+    typeof a[key] === 'string' ? (a[key] as string) : undefined
+  const file = text('file_path') ?? text('notebook_path')
+  const named = labelForSessionsAndAgents(shortToolName(e.tool), text)
+  const label =
+    named ??
+    text('description') ??
+    text('command') ??
+    (file ? file.split(/[\\/]/).at(-1) : undefined) ??
+    text('pattern') ??
+    text('skill') ??
+    text('query') ??
+    text('url') ??
+    text('action') ??
+    text('title') ??
+    text('name') ??
+    ''
+
+  return label.replace(/\s+/g, ' ').trim()
+}
+
+function labelForSessionsAndAgents(
+  tool: string,
+  text: (key: string) => string | undefined,
+): string | undefined {
+  switch (tool) {
+    case 'Agent': {
+      const kind = text('subagent_type')
+      const what = text('description')
+
+      return kind && what ? `${kind}: ${what}` : undefined
+    }
+    case 'SendMessage': {
+      const to = text('to')
+      const about = text('summary')
+      if (!to) return undefined
+
+      return about ? `to ${to}: ${about}` : `to ${to}`
+    }
+    case 'send_message': {
+      const to = text('session_id')
+
+      return to ? `to ${to}` : undefined
+    }
+    case 'start_session':
+      return text('title') ?? (text('proposal_id') ? `start ${text('proposal_id')}` : undefined)
+    case 'hand_off_to_session':
+      return text('title')
+    case 'dismiss_task':
+      return text('task_id')
+    default:
+      return undefined
+  }
+}
+
+const NOT_ARGUMENTS = new Set(['tool', 'tool_use_id', 'agentId', 'requestMeta', 'consent'])
+const DETAIL_LINES = 10
+const DETAIL_CHARS = 400
+
+export function detailsOf(e: ToolCallInput): string[] {
+  return Object.entries(args(e))
+    .filter(([key, value]) => !NOT_ARGUMENTS.has(key) && value !== undefined)
+    .slice(0, DETAIL_LINES)
+    .map(([key, value]) => {
+      const text = typeof value === 'string' ? value : JSON.stringify(value)
+      const flat = (text ?? '').replace(/\s+/g, ' ').trim()
+
+      return `${key}: ${clip(flat, DETAIL_CHARS)}`
+    })
+}
+
+function bar(done: number, total: number, cells: number): string {
+  const filled = total === 0 ? 0 : Math.round((done / total) * cells)
+
+  return '█'.repeat(filled) + '░'.repeat(cells - filled)
+}
+
+function clip(text: string, max: number): string {
+  const room = Math.max(8, max)
+
+  return text.length <= room ? text : `${text.slice(0, room - 1)}…`
+}
+
+function duration(ms: number): string {
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+
+  return `${m}m ${String(s % 60).padStart(2, '0')}s`
+}

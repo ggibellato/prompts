@@ -1,0 +1,483 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+const PANE = {
+  plugin: 'session-progress',
+  component: 'Pane',
+  requestId: 'progress',
+  props: {
+    title: '🏃 Progress',
+    isFocused: false,
+    bodyColumns: 50,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 30 },
+    view: {},
+  },
+} as const
+
+const BAND = {
+  plugin: 'session-progress',
+  component: 'AbovePrompt',
+  requestId: 'progress',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: true,
+    maxRows: 3,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 3 },
+  },
+} as const
+
+const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
+
+type Usage = { tokens?: number; percent?: number }
+
+function engine(on: Parameters<Parameters<typeof test>[1]>[1], usage: () => Usage = () => ({})) {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  on('session.usage', () => {
+    const u = usage()
+
+    return {
+      value: {
+        startedAt: 0,
+        rateLimits: [],
+        context: { tokens: u.tokens, percent: u.percent, window: 200_000 },
+      },
+    } as never
+  })
+  on('command.register', () => ({ value: { command: 'progress' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', async (_, e) => {
+    if (e.tool === 'Write') return { deny: 'refused' }
+    if (e.tool === 'Bash' && e.command === 'slow') await clock.sleep(65_000)
+    if (e.tool === 'Bash' && e.command === 'bg') {
+      return { result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'bash-1' } }
+    }
+
+    return { result: {} }
+  })
+
+  return clock
+}
+
+test('an empty session says so on every surface', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect(await ui.find({ type: 'Text', text: /No task list/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Nothing running/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /No tool calls yet/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Measured after the next reply/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('the pane shows how full the context is as one bar', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  usage = { tokens: 82_400, percent: 41 }
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.turn.complete({
+    answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't1', reason: 'answer',
+  } as never)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /41%/ }))?.text).toBe('████████░░░░░░░░░░░░ 41% · 82k of 200k')
+    expect(await ui.find({ type: 'Text', text: /■/ })).toBeUndefined()
+    await ui.unmount()
+  }
+
+  usage = { tokens: 120_000, percent: 60 }
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /60%/ }))?.text).toBe('████████████░░░░░░░░ 60% · 120k of 200k')
+  await ui.unmount()
+})
+
+test('a finished call is listed under Recent with its label', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const row = await ui.find({ type: 'Button', text: /Bash .*List files/ })
+    expect(row?.text).toBe('▸ ✓ $ Bash 0s · List files')
+    expect(await ui.find({ type: 'Text', text: /Nothing running/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('clicking a row shows its full details, clicking again hides them', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({
+    tool: 'Bash',
+    command: 'dotnet test   --filter Category=Slow',
+    description: 'Run the slow tests',
+  })
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const row = await ui.find({ type: 'Button', text: /Bash/ })
+    expect(await ui.find({ type: 'Text', text: /^command:/ })).toBeUndefined()
+
+    await ui.press({ key: row!.key! })
+    expect((await ui.find({ type: 'Button', text: /Bash/ }))?.text).toBe('▾ ✓ $ Bash 0s · Run the slow tests')
+    expect((await ui.find({ type: 'Text', text: /^command:/ }))?.text).toBe('command: dotnet test --filter Category=Slow')
+    expect((await ui.find({ type: 'Text', text: /^description:/ }))?.text).toBe('description: Run the slow tests')
+
+    await ui.press({ key: row!.key! })
+    expect(await ui.find({ type: 'Text', text: /^command:/ })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('session, message, agent and skill calls get a readable label', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const calls = [
+    { tool: 'mcp__ccd_session__start_session', title: 'Fix the flaky test', prompt: 'long brief', initiation: 'user_asked' },
+    { tool: 'mcp__ccd_session__start_session', proposal_id: 'task_ab12' },
+    { tool: 'mcp__ccd_session__hand_off_to_session', title: 'Finish the docs', remaining_plan: 'x' },
+    { tool: 'mcp__ccd_session__dismiss_task', task_id: 'task_cd34' },
+    { tool: 'SendMessage', to: 'researcher', summary: 'assign task 1', message: 'start' },
+    { tool: 'SendMessage', to: 'main', message: 'done' },
+    { tool: 'mcp__ccd_session_mgmt__send_message', session_id: 'local_123', message: 'hi' },
+    { tool: 'Agent', subagent_type: 'Explore', description: 'Find the callers', prompt: 'look' },
+    { tool: 'Agent', description: 'Check the docs', prompt: 'look' },
+    { tool: 'Skill', skill: 'end-of-day' },
+  ]
+  for (const call of calls) await $.tool.call(call as never)
+
+  const ui = await $.ui.mount({
+    ...PANE,
+    props: { ...PANE.props, bodyColumns: 100 },
+    surface: 'desktop',
+  })
+  const label = async (pattern: RegExp) =>
+    (await ui.find({ type: 'Button', text: pattern }))?.text?.replace(/^▸ ✓ /, '')
+  expect(await label(/Fix the flaky/)).toBe('⇄ start_session 0s · Fix the flaky test')
+  expect(await label(/task_ab12/)).toBe('⇄ start_session 0s · start task_ab12')
+  expect(await label(/Finish the docs/)).toBe('⇄ hand_off_to_session 0s · Finish the docs')
+  expect(await label(/task_cd34/)).toBe('⇄ dismiss_task 0s · task_cd34')
+  expect(await label(/researcher/)).toBe('⇄ SendMessage 0s · to researcher: assign task 1')
+  expect(await label(/to main/)).toBe('⇄ SendMessage 0s · to main')
+  expect(await label(/local_123/)).toBe('⇄ send_message 0s · to local_123')
+  expect(await label(/callers/)).toBe('◆ Agent 0s · Explore: Find the callers')
+  expect(await label(/Check the docs/)).toBe('◆ Agent 0s · Check the docs')
+  expect(await label(/end-of-day/)).toBe('★ Skill 0s · end-of-day')
+  await ui.unmount()
+})
+
+test('a long call shows under Running now with its time going up', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const call = $.tool.call({ tool: 'Bash', command: 'slow', description: 'Run the tests' })
+  await clock.settle()
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Button', text: /Bash/ }))?.text).toBe('▸ ⠋ $ Bash 0s')
+  expect(await ui.find({ type: 'Text', text: /Run the tests/ })).toBeDefined()
+  await ui.unmount()
+
+  await clock.advance(3_000)
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Button', text: /Bash/ }))?.text).toBe('▸ ⠦ $ Bash 3s')
+  await ui.unmount()
+
+  await clock.advance(62_000)
+  await call
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Nothing running/ })).toBeDefined()
+  expect((await ui.find({ type: 'Button', text: /✓ \$ Bash/ }))?.text).toBe('▸ ✓ $ Bash 1m 05s · Run the tests')
+  await ui.unmount()
+})
+
+test('the band shows the plan and the running call, and nothing when idle', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /thinking|Bash/ })).toBeUndefined()
+  await ui.unmount()
+
+  await $.tool.call({
+    tool: 'mcp__ccd_turn__update_plan',
+    items: [
+      { content: 'Read the code', status: 'completed' },
+      { content: 'Run the tests', status: 'in_progress' },
+    ],
+  } as never)
+  const call = $.tool.call({ tool: 'Bash', command: 'slow', description: 'Run the tests' })
+  await clock.advance(2_000)
+
+  for (const surface of SURFACES) {
+    ui = await $.ui.mount({ ...BAND, surface })
+    const row = await ui.find({ type: 'Text', text: /1\/2/ })
+    expect(row?.text).toBe('█████░░░░░ 1/2  ⠼ $ Bash 2s · Run the tests')
+    await ui.unmount()
+  }
+
+  await clock.advance(63_000)
+  await call
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'done' } as never)
+  ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /thinking|Bash|1\/2|2\/2/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an unfinished plan shows only while Claude works', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({
+    tool: 'mcp__ccd_turn__update_plan',
+    items: [
+      { content: 'Move the progress', status: 'in_progress' },
+      { content: 'Stop the pane opening', status: 'pending' },
+      { content: 'Test the mod', status: 'pending' },
+    ],
+  } as never)
+
+  let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /0\/3/ }))?.text).toBe('░░░░░░░░░░ 0/3  thinking')
+  await ui.unmount()
+
+  ui = await $.ui.mount({
+    ...BAND,
+    props: { ...BAND.props, isWorking: false },
+    surface: 'desktop',
+  })
+  expect(await ui.find({ type: 'Text', text: /0\/3|thinking/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a refused call is marked as failed', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: 'D:\\notes\\a.md', content: 'x' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const row = await ui.find({ type: 'Button', text: /Write/ })
+  expect(row?.text).toBe('▸ ✗ ✎ Write 0s · a.md')
+  await ui.unmount()
+})
+
+test('the task list follows items and advance, and wrap-up checks off every step', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({
+    tool: 'mcp__ccd_turn__update_plan',
+    items: [
+      { content: 'Read the code', status: 'in_progress' },
+      { content: 'Write the change', status: 'pending' },
+      { content: 'Run the tests', status: 'pending' },
+    ],
+  } as never)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', advance: true } as never)
+
+  let ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Read the code/ }))?.text).toBe('✓ Read the code')
+  expect((await ui.find({ type: 'Text', text: /Write the change/ }))?.text).toBe('● Write the change')
+  expect((await ui.find({ type: 'Text', text: /Run the tests/ }))?.text).toBe('○ Run the tests')
+  expect(await ui.find({ type: 'Text', text: /update_plan/ })).toBeUndefined()
+  await ui.unmount()
+
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'done' } as never)
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Write the change/ }))?.text).toBe('✓ Write the change')
+  expect((await ui.find({ type: 'Text', text: /Run the tests/ }))?.text).toBe('✓ Run the tests')
+  expect((await ui.find({ type: 'Text', text: /3 of 3/ }))?.text).toBe('████████████████████ 3 of 3 done')
+  await ui.unmount()
+})
+
+test('a pop-up says when a long call finishes or a call fails', async ($, on) => {
+  const clock = engine(on)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  expect(toasts).toEqual([])
+
+  const slow = $.tool.call({ tool: 'Bash', command: 'slow', description: 'Run the tests' })
+  await clock.advance(65_000)
+  await slow
+  await $.tool.call({ tool: 'Write', file_path: 'D:/notes/a.md', content: 'x' })
+
+  expect(toasts).toEqual([
+    '✓ Bash · Run the tests finished in 1m 05s',
+    '✗ Write · a.md failed',
+  ])
+})
+
+test('each answer gets a line with its time and tool calls', async ($, on) => {
+  engine(on)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  await $.tool.call({ tool: 'Write', file_path: 'D:/notes/a.md', content: 'x' })
+  const done = await $.turn.complete({
+    answer: 'All done.', durationMs: 130_000, isAborted: false, turnId: 't1', reason: 'answer',
+  } as never)
+  expect(done.text).toBe('⏱ 2m 10s · 2 tool calls · 1 failed')
+
+  await $.turn.start({ text: 'thanks', turnId: 't2' })
+  const quiet = await $.turn.complete({
+    answer: 'You are welcome.', durationMs: 3_000, isAborted: false, turnId: 't2', reason: 'answer',
+  } as never)
+  expect(quiet.text).toBe('You are welcome.')
+})
+
+test('a task notification ends the background work it names, even without the turn-end event', async ($, on) => {
+  engine(on)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'bg', description: 'Run the tests', run_in_background: true } as never)
+
+  await $.prompt.submit({
+    text: '<task-notification><task-id>other-9</task-id><status>completed</status></task-notification>',
+    wait: false, origin: { kind: 'task-notification' },
+  } as never)
+  let ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeDefined()
+  await ui.unmount()
+
+  await $.prompt.submit({ text: 'bash-1 is done', wait: false, origin: { kind: 'composer' } } as never)
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeDefined()
+  await ui.unmount()
+
+  await $.prompt.submit({
+    text: '<task-notification><task-id>bash-1</task-id><status>completed</status></task-notification>',
+    wait: false, origin: { kind: 'task-notification' },
+  } as never)
+  ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeUndefined()
+  await ui.unmount()
+  expect(toasts).toEqual(['✓ Bash · Run the tests finished in the background'])
+})
+
+test('stopping background work removes it without a pop-up', async ($, on) => {
+  engine(on)
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'bg', description: 'Run the tests', run_in_background: true } as never)
+  await $.tool.call({ tool: 'TaskStop', task_id: 'bash-1' } as never)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeUndefined()
+  await ui.unmount()
+  expect(toasts).toEqual([])
+})
+
+test('an ordinary agent is not taken for background work', async ($, on) => {
+  engine(on)
+  on('tool.call', { tool: 'Agent' }, () => ({ result: { agentId: 'a-1', content: [] } }) as never)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Agent', description: 'Find the callers', prompt: 'look' } as never)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^In background/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Button', text: /Agent/ }))?.text).toBe('▸ ✓ ◆ Agent 0s · Find the callers')
+  await ui.unmount()
+})
+
+test('calls made while a skill runs are drawn as a tree under it', async ($, on) => {
+  engine(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Read', file_path: 'D:/a/before.md' } as never)
+  await $.tool.call({ tool: 'Skill', skill: 'end-of-day' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'git log', description: 'List commits' })
+  await $.tool.call({ tool: 'Read', file_path: 'D:/a/lessons.md' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'agent-step', description: 'Agent work', agentId: 'ag-1' } as never)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 80 }, surface })
+    const rows = (await ui.findAll({ type: 'Button' })).map(b => b.text)
+    expect(rows).toEqual([
+      '▸ ✓ $ Bash (agent) 0s · Agent work',
+      '▾ ✓ ★ Skill 0s · end-of-day · 2 calls',
+      '  ├ ▸ ✓ $ Bash 0s · List commits',
+      '  └ ▸ ✓ ≡ Read 0s · lessons.md',
+      '▸ ✓ ≡ Read 0s · before.md',
+    ])
+    await ui.unmount()
+  }
+
+  await $.prompt.submit({ text: 'thanks', wait: false, origin: { kind: 'composer' } } as never)
+  await $.tool.call({ tool: 'Glob', pattern: '*.md' } as never)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 80 }, surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.text)[0]).toBe('▸ ✓ ⌕ Glob 0s · *.md')
+  await ui.unmount()
+})
+
+test('the line above the message box names the skill a call runs under', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Skill', skill: 'end-of-day' } as never)
+  const slow = $.tool.call({ tool: 'Bash', command: 'slow', description: 'Run the tests' })
+  await clock.advance(2_000)
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await band.find({ type: 'Text', text: /end-of-day/ }))?.text).toBe('★ end-of-day › ⠼ $ Bash 2s · Run the tests')
+  await band.unmount()
+  await clock.advance(63_000)
+  await slow
+})
+
+test('a finished skill starts folded and a click unfolds and folds it', async ($, on) => {
+  engine(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Skill', skill: 'end-of-day' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'git log', description: 'List commits' })
+  await $.tool.call({ tool: 'Read', file_path: 'D:/a/lessons.md' } as never)
+  await $.prompt.submit({ text: 'next thing', wait: false, origin: { kind: 'composer' } } as never)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 80 }, surface })
+    const rows = async () => (await ui.findAll({ type: 'Button' })).map(b => b.text)
+    expect(await rows()).toEqual(['▸ ✓ ★ Skill 0s · end-of-day · 2 calls'])
+
+    const skillRow = await ui.find({ type: 'Button', text: /Skill/ })
+    await ui.press({ key: skillRow!.key! })
+    expect(await rows()).toEqual([
+      '▾ ✓ ★ Skill 0s · end-of-day · 2 calls',
+      '  ├ ▸ ✓ $ Bash 0s · List commits',
+      '  └ ▸ ✓ ≡ Read 0s · lessons.md',
+    ])
+
+    await ui.press({ key: skillRow!.key! })
+    expect(await rows()).toEqual(['▸ ✓ ★ Skill 0s · end-of-day · 2 calls'])
+    await ui.unmount()
+  }
+})
