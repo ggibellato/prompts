@@ -111,7 +111,12 @@ endereços, credenciais e comandos. Limpar o ambiente local antes (containers,
 volumes) apaga dados: o script só faz isso com uma opção explícita
 (`--limpar-ambiente`, por exemplo), que o aluno autoriza. Os passos de interface
 que dá para reproduzir com as mesmas requisições que o navegador envia entram no
-script; os que não dá viram um roteiro manual assistido, com aviso.
+script; os que não dá viram um roteiro manual assistido, com aviso. O roteiro
+diz o que abrir, com que conta entrar, o que fazer e **onde** na tela o
+resultado aparece (a lista e a página de detalhe costumam mostrar coisas
+diferentes); o script imprime esse roteiro no fim, e o aviso fica pendente até
+o aluno conferir no navegador. Ver uma tela pela API não conta como vê-la: a
+verificação final independente aponta isso como limite.
 
 ## Como escrever boas verificações
 

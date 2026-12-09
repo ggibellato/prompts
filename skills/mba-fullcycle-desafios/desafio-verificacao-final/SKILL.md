@@ -14,9 +14,23 @@ O valor desta verificação está em ser **independente**. Quem implementou tend
 ver o que planejou, não o que entregou: um requisito que ficou pela metade, um
 comando que só funciona na máquina de trabalho, uma seção obrigatória que mudou de
 nome. Por isso ela roda numa sessão nova, de preferência com outro modelo, e por
-isso não lê o material de quem fez. Se você perceber que está na mesma conversa
-que implementou o desafio, diga isso ao aluno antes de começar: o resultado vale
-menos.
+isso não lê o material de quem fez.
+
+Se você perceber que está na mesma conversa que implementou o desafio, não faça
+a verificação aqui: o seu contexto já traz a versão de quem implementou. Diga
+isso ao aluno e ofereça os dois caminhos que preservam a independência:
+
+- **uma sessão nova** nesta pasta, com o mesmo pedido (o mais limpo);
+- **um subagente novo, delegado daqui**, de preferência com outro modelo. Ele
+  recebe só o caminho desta skill (para ler e seguir), o caminho do
+  `EXERCICIO.md`, a URL e a branch do repositório entregue, a pasta onde
+  escrever o relatório, a lista do que não pode ler (`PLANO.md`, `NOTAS.md`,
+  `CLAUDE.md` de estudo, `scripts/`, `.testes/`) e o aviso de que não pode
+  perguntar nada (então não apaga dados que já existiam). Não passe a ele o que
+  você sabe da implementação, nem o resultado que você espera.
+
+Quando o subagente terminar, confira que o relatório existe e que a contagem
+bate com o que ele relatou antes de repassar ao aluno.
 
 Você **não corrige nada**. Não edita código, documentos nem relatórios, não faz
 commit, push nem PR. O produto desta skill é um relatório; as correções ficam para

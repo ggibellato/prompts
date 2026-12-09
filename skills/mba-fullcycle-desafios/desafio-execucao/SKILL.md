@@ -41,7 +41,10 @@ pode ter acontecido no Windows; o plano já foi escrito do lado Linux.
 
 Se a pasta atual não tiver `EXERCICIO.md` nem `PLANO.md`, procure o mesmo caminho
 relativo em `/mnt/<letra>/` (a pasta do Windows vista do WSL) antes de dizer que
-faltam; achando, copie para o lado Linux (sem CRLF) e diga de onde vieram.
+faltam; achando, copie para o lado Linux (sem CRLF) e diga de onde vieram. A
+letra do drive não é sempre `c`: descubra com `ls -d /mnt/*/<caminho relativo>`
+e registre no `CLAUDE.md` a que existe de fato (um `/mnt/c` suposto vira um
+caminho que não leva a lugar nenhum quando alguém for sincronizar).
 
 **Criar o clone.** Local padrão: subpasta da pasta do desafio, com o nome do
 repositório (confira as pastas irmãs de desafios anteriores). Com o `gh`
@@ -257,13 +260,60 @@ ou um subagente novo), que recebe só o critério, o alvo e onde escrever o
 resultado. Nunca avalie no mesmo contexto que implementou, e não edite um
 relatório já commitado: avaliação nova é arquivo novo.
 
+**Revisão do aluno antes do push.** Quando ele quiser revisar tudo o que mudou
+desde o starter num editor (VS Code, por exemplo), ofereça um worktree de
+revisão, sem tocar no clone de trabalho: `git worktree add --detach <pasta>
+main` e, dentro dele, `git reset --soft <commit do starter>`. O HEAD do worktree
+vai para o starter, o índice fica com a `main`, e o painel de controle de
+versão do editor mostra cada arquivo alterado como mudança em stage, com o diff
+lado a lado. Avise que não se faz commit ali e remova o worktree
+(`git worktree remove --force <pasta>`) quando ele terminar.
+
 **Antes de todo push**, rode as skills `code-review` e `simplify` sobre o que vai
-subir; se ele pedir, sobre o repositório inteiro. Corrija o que elas apontarem de
-real (teste primeiro quando a correção muda comportamento), rode os gates de novo
-e só então faça o push. Relate o que cada uma achou, o que foi corrigido e o que
-ficou de fora e por quê. Um push só de documentação, sem código, testes,
-configuração nem scripts (um relatório de avaliação, o estado, uma linha do
-`CLAUDE.md`), dispensa as duas revisões; diga que foi esse o caso.
+subir; se ele pedir, sobre o repositório inteiro. Elas **relatam**; nenhuma
+correção entra sem passar por ele:
+
+- filtre cada achado pela pergunta "o enunciado exige isso, ou é um defeito que
+  alguém pode encontrar?". Refatoração de qualidade que o enunciado não cobra
+  (e, num desafio que proíbe mudar o comportamento, qualquer refatoração do
+  produto) só acrescenta risco à entrega: diga isso ao apresentá-la;
+- o `simplify` aplica as mudanças sozinho: rode-o num working tree limpo, mostre
+  o diff e deixe a decisão de manter ou descartar com ele (`git restore` desfaz);
+- defeito real se **reproduz antes de corrigir** (o comando, o caso plantado, o
+  container descartável) e se confirma depois no fluxo de verdade (subir, subir
+  de novo, derrubar; não só o teste unitário);
+- cada achado vira uma 🤝 Decisão, com o teste que você fez, as opções e a
+  recomendação; os menores podem ir um a um.
+
+Depois das correções, rode os gates e a regressão de novo e só então faça o
+push. Relate o que cada uma achou, o que foi corrigido, o que ficou de fora e
+por quê. Um push só de documentação, sem código, testes, configuração nem
+scripts (um relatório de avaliação, o estado, uma linha do `CLAUDE.md`),
+dispensa as duas revisões; diga que foi esse o caso.
+
+## Antes de entregar
+
+Depois do push e do fluxo do avaliador (`scripts/avaliador.py` clonando do
+remoto):
+
+1. **O que o script não cobre, com ele no navegador.** Monte um roteiro passo a
+   passo para os passos do corretor que o script reproduziu só pela API (a tela
+   de login, o resultado visível na interface, duas cópias lado a lado) e
+   conduza um passo por vez: você sobe, ele abre e conta o que viu. Diga onde
+   cada coisa aparece na tela (a lista e a página de detalhe mostram coisas
+   diferentes), para ele não procurar o resultado no lugar errado. Use janela
+   anônima ou outro navegador para a segunda cópia. No fim, derrube tudo e
+   remova as cópias extras.
+2. **Verificação final independente** (skill `desafio-verificacao-final`): numa
+   sessão nova ou, se ele pedir aqui, delegada a um subagente novo (ver a skill).
+3. **Sincronizar com o Windows**, se houver o espelho em `/mnt/<letra>/`. Se a
+   pasta de cursos tiver um script de comparação do usuário (por exemplo,
+   `comparar_linux_windows.py` na raiz dela), use-o em vez de `diff` improvisado,
+   com um `--output` próprio para não sobrescrever um relatório anterior. O que
+   for copiado para um clone do lado Windows leva junto as linhas do
+   `.git/info/exclude` (lá ele costuma estar vazio, e o material pessoal
+   apareceria como não rastreado). Pergunte antes de copiar e rode a comparação
+   de novo depois.
 
 ## Formato da resposta em cada etapa
 
@@ -329,3 +379,17 @@ interativo não carrega o gerenciador de versões do aluno (nvm, pyenv): rode os
 comandos do projeto num terminal interativo ou por `bash -lc`, e confira com
 `type -a <comando>` que a versão chamada é a do gerenciador, e não outra do
 sistema (no WSL, uma instalação do Windows pode aparecer antes no `PATH`).
+
+Cuidados que já custaram tempo:
+
+- Antes de subir o ambiente, confira que o Docker responde (`docker ps`). Com o
+  Docker Desktop fechado, o WSL só enxerga o `docker.exe` do Windows, e o erro
+  (`npipe:////./pipe/dockerDesktopLinuxEngine`) parece defeito do projeto.
+- Para encerrar processos que ficaram para trás, use o comando de derrubar do
+  produto ou uma lista explícita de PIDs, conferida pelo `cwd`
+  (`readlink /proc/<pid>/cwd`). Nunca monte a lista na hora com `awk` ou
+  `pgrep` amplo: um erro ali mata processos que não são do projeto.
+- No WSL, o relógio de parede é ajustado a cada sincronização com o Windows:
+  valores derivados dele (o `ps -o lstart`, por exemplo) mudam para o mesmo
+  processo. Para identificar um processo, use o `starttime` de
+  `/proc/<pid>/stat`.

@@ -29,7 +29,10 @@ com CRLF.
 Se a pasta atual não tiver o `EXERCICIO.md`, procure o mesmo caminho relativo em
 `/mnt/<letra>/` (a pasta do Windows vista do WSL). Achando, copie-o para a pasta
 do Linux, confira com `file` que não veio com CRLF (se vier, converta) e diga ao
-aluno de onde veio. `PLANO.md` e `CLAUDE.md` são escritos na pasta do Linux.
+aluno de onde veio. A letra do drive não é sempre `c`: descubra com
+`ls -d /mnt/*/<caminho relativo>` e escreva no `CLAUDE.md` o caminho que existe
+de fato, porque é por ele que a pasta do Windows vai ser sincronizada no fim.
+`PLANO.md` e `CLAUDE.md` são escritos na pasta do Linux.
 
 ## O que esta fase não faz, e por quê
 
