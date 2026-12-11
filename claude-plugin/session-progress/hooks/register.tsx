@@ -66,6 +66,7 @@ export const register: Register = on => {
       description: 'Open the session progress pane',
     })
     const started = await next(e)
+    await $.ui.open({ id: PANE, title: TITLE })
     await refreshContext($)
 
     return started

@@ -32,7 +32,11 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 type Usage = { tokens?: number; percent?: number }
 
-function engine(on: Parameters<Parameters<typeof test>[1]>[1], usage: () => Usage = () => ({})) {
+function engine(
+  on: Parameters<Parameters<typeof test>[1]>[1],
+  usage: () => Usage = () => ({}),
+  opened: string[] = [],
+) {
   const clock = mock.clock(on, { now: 1_000_000 })
   on('session.usage', () => {
     const u = usage()
@@ -46,7 +50,11 @@ function engine(on: Parameters<Parameters<typeof test>[1]>[1], usage: () => Usag
     } as never
   })
   on('command.register', () => ({ value: { command: 'progress' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_, e) => {
+    opened.push(`${e.id} ${e.title}`)
+
+    return { value: { isPlaced: true } }
+  })
   on('ui.status', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.call', async (_, e) => {
@@ -61,6 +69,14 @@ function engine(on: Parameters<Parameters<typeof test>[1]>[1], usage: () => Usag
 
   return clock
 }
+
+test('the pane opens when a session starts', async ($, on) => {
+  const opened: string[] = []
+  engine(on, undefined, opened)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  expect(opened).toEqual(['progress 🏃 Progress'])
+})
 
 test('an empty session says so on every surface', async ($, on) => {
   engine(on)
