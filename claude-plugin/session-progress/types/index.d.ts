@@ -38,10 +38,25 @@ export type BackgroundTask = {
 
 export type TurnCount = { calls: number; failures: number }
 
+export type ContextSegment = {
+  name: string
+  tokens: number
+  color: string
+  kind: 'used' | 'buffer' | 'free'
+}
+
 export type ContextFill = {
   tokens?: number
   window: number
   percent?: number
+  segments?: ContextSegment[]
+  segmentWindow?: number
+}
+
+export type PlanLimit = {
+  kind: string
+  percentUsed: number
+  resetsAt?: string
 }
 
 export type RemoteControlState = 'on' | 'off' | 'connecting' | 'unavailable' | 'unknown'
@@ -65,6 +80,7 @@ declare module 'claude-code' {
       skill: Shaped<SkillRef | null>
       flippedGroups: Shaped<string[]>
       remoteControl: Shaped<RemoteControl>
+      planUsage: Shaped<PlanLimit[]>
       now: number
     }
   }

@@ -3,7 +3,9 @@ import type { EngineInterface, Register, Timer, ToolCallInput } from 'claude-cod
 
 import type {
   BackgroundTask,
+  ContextSegment,
   FinishedCall,
+  PlanLimit,
   RemoteControl,
   RemoteControlState,
   RunningCall,
@@ -18,6 +20,9 @@ const PLAN_TOOL = /(^|__)update_plan$/
 const WRAP_UP_TOOL = /(^|__)wrap_up$/
 const STOP_TOOL = /^(TaskStop|KillShell|KillBash)$/
 const RECENT_KEPT = 50
+const CONTEXT_CELLS = 30
+const LEGEND_NAME_MAX = 22
+const USAGE_CELLS = 20
 const TICK_MS = 500
 const SLOW_MS = 60_000
 const VERY_SLOW_MS = 300_000
@@ -68,6 +73,11 @@ const flippedGroups = atom(
   [],
   { shape: 'groups-1' },
 )
+const planUsage = atom(
+  { plugin: 'session-progress', key: 'planUsage' } as const,
+  [],
+  { shape: 'usage-1' },
+)
 const remoteControl = atom(
   { plugin: 'session-progress', key: 'remoteControl' } as const,
   { state: 'unknown', isChanging: false } as RemoteControl,
@@ -86,7 +96,7 @@ export const register: Register = on => {
     })
     const started = await next(e)
     await $.ui.open({ id: PANE, title: TITLE })
-    await refreshContext($)
+    await refreshContext($, true)
     await refreshRemoteControl($)
 
     return started
@@ -205,7 +215,7 @@ export const register: Register = on => {
     const ran = await next(e)
     if (e.agentId !== undefined) return ran
     await update($, activeSkill, () => null)
-    await refreshContext($)
+    await refreshContext($, true)
     await refreshRemoteControl($)
     const count = await read($, turnCount)
     if (count.calls === 0) return ran
@@ -283,7 +293,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
-    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill, remote] =
+    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill, remote, limits, clockNow] =
       await Promise.all([
         read($, plan),
         read($, running),
@@ -295,6 +305,8 @@ export const register: Register = on => {
         read($, now),
         read($, contextFill),
         read($, remoteControl),
+        read($, planUsage),
+        $.clock.now(),
       ])
     const open = new Set(openIds)
     const flipped = new Set(flippedIds)
@@ -331,34 +343,98 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap={1}>
         <Box flexDirection="column">
-          <Text weight="semibold">Remote Control</Text>
-          <Text>
-            <Text color={REMOTE_LOOK[remote.state].color} dimColor={REMOTE_LOOK[remote.state].color === undefined}>
-              {REMOTE_LOOK[remote.state].mark}
+          {remote.state === 'unavailable' || remote.state === 'unknown' || remote.isChanging ? (
+            <Text>
+              <Text dimColor>{remote.isChanging ? '[…]' : '[ ]'}</Text>
+              <Text weight="semibold">{' Remote Control'}</Text>
             </Text>
-            {` ${remote.isChanging ? 'Changing…' : REMOTE_LOOK[remote.state].text}`}
-          </Text>
-          {remote.error ? <Text color="error">{clip(remote.error, width)}</Text> : null}
-          {remote.state === 'unavailable' || remote.state === 'unknown' || remote.isChanging ? null : (
-            <Button key="remote-control" onPress={() => setRemoteControl($, remote.state === 'off')}>
-              {remote.state === 'off' ? 'Turn on' : 'Turn off'}
+          ) : (
+            <Button
+              key="remote-control"
+              plain
+              label={remote.state === 'off' ? 'Turn Remote Control on' : 'Turn Remote Control off'}
+              onPress={() => setRemoteControl($, remote.state === 'off')}
+            >
+              {remote.state === 'off' ? <Text dimColor>[ ]</Text> : <Text color="success">[✓]</Text>}
+              <Text weight="semibold">{' Remote Control'}</Text>
             </Button>
           )}
+          {REMOTE_NOTE[remote.state] === undefined ? null : (
+            <Text dimColor>{REMOTE_NOTE[remote.state]}</Text>
+          )}
+          {remote.error ? <Text color="error">{clip(remote.error, width)}</Text> : null}
         </Box>
 
-        <Box flexDirection="column">
-          <Text weight="semibold">Context</Text>
-          {fill.percent === undefined || fill.tokens === undefined ? (
-            <Text dimColor>Measured after the next reply.</Text>
-          ) : (
-            <Box flexDirection="column">
-              <Text>
-                <Text color={fillColor(fill.percent)}>{bar(fill.percent, 100, 20)}</Text>
-                <Text tabular>{` ${fill.percent}%`}</Text>
-                <Text dimColor>{` · ${tokens(fill.tokens)} of ${tokens(fill.window)}`}</Text>
-              </Text>
-            </Box>
-          )}
+        <Box flexDirection="row" flexWrap="wrap" columnGap={4} rowGap={1}>
+          <Box flexDirection="column">
+            <Text weight="semibold">Context</Text>
+            {fill.percent === undefined || fill.tokens === undefined ? (
+              <Text dimColor>Measured after the next reply.</Text>
+            ) : (
+              <Box key="context" flexDirection="column">
+                <Box flexDirection="row" columnGap={3}>
+                  <Text tabular>{`${fill.percent}% used`}</Text>
+                  <Text tabular dimColor>{`${tokens(fill.tokens)} / ${tokens(fill.window)}`}</Text>
+                </Box>
+                {fill.segments === undefined ? (
+                  <Text wrap="clip">
+                    <Text color={fillColor(fill.percent)}>{bar(fill.percent, 100, CONTEXT_CELLS)}</Text>
+                  </Text>
+                ) : (
+                  <Text wrap="clip">
+                    {segmentCells(fill.segments, fill.percent, fill.segmentWindow ?? fill.window, CONTEXT_CELLS).map(cell => (
+                      <Text color={cell.color} dimColor={cell.color === undefined}>
+                        {cell.glyph.repeat(cell.cells)}
+                      </Text>
+                    ))}
+                  </Text>
+                )}
+                {fill.segments === undefined ? null : (
+                  <Box flexDirection="column" display="none" hover={{ display: 'flex' }}>
+                    {fill.segments.map(segment => (
+                      <Box flexDirection="row">
+                        <Box width={legendNameWidth(fill.segments ?? []) + 4}>
+                          <Text>
+                            <Text color={segment.kind === 'free' ? undefined : segment.color} dimColor={segment.kind === 'free'}>■</Text>
+                            {` ${clip(segment.name, LEGEND_NAME_MAX)}`}
+                          </Text>
+                        </Box>
+                        <Box width={8} justifyContent="flex-end">
+                          <Text tabular dimColor>{tokens(segment.tokens)}</Text>
+                        </Box>
+                        <Box width={7} justifyContent="flex-end">
+                          <Text tabular dimColor>{share(segment.tokens, fill.segmentWindow ?? fill.window)}</Text>
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+
+          <Box flexDirection="column">
+            <Text weight="semibold">Usage</Text>
+            {limits.length === 0 ? (
+              <Text dimColor>Shown after the next reply.</Text>
+            ) : (
+              limits.map(limit => (
+                <Box key={`usage-${limit.kind}`} flexDirection="row">
+                  <Box width={labelWidth(limits) + 1}>
+                    <Text>{limitName(limit.kind)}</Text>
+                  </Box>
+                  <Text wrap="clip">
+                    <Text color={fillColor(limit.percentUsed)}>{fineBar(limit.percentUsed, USAGE_CELLS).filled}</Text>
+                    <Text dimColor>{fineBar(limit.percentUsed, USAGE_CELLS).empty}</Text>
+                    <Text tabular>{` ${Math.round(limit.percentUsed)}%`}</Text>
+                    {limit.resetsAt === undefined ? '' : (
+                      <Text dimColor>{` · resets in ${untilReset(limit.resetsAt, clockNow)}`}</Text>
+                    )}
+                  </Text>
+                </Box>
+              ))
+            )}
+          </Box>
         </Box>
 
         <Box flexDirection="column">
@@ -557,25 +633,46 @@ function stringArgs(e: ToolCallInput): Set<string> {
   )
 }
 
-async function refreshContext($: EngineInterface): Promise<void> {
+async function refreshContext($: EngineInterface, withBreakdown = false): Promise<void> {
+  const usage = await usageOf($, withBreakdown)
+  if (usage === undefined) return
+  const { context, rateLimits } = usage
+  const segments = segmentsOf(context.breakdown?.categories)
+  await update($, contextFill, previous => ({
+    tokens: context.tokens,
+    window: context.window,
+    percent: context.percent,
+    ...(segments !== undefined
+      ? { segments, segmentWindow: context.breakdown?.rawMaxTokens ?? context.window }
+      : previous.segments !== undefined
+        ? { segments: previous.segments, segmentWindow: previous.segmentWindow ?? context.window }
+        : {}),
+  }))
+  await update($, planUsage, () =>
+    rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
+      kind,
+      percentUsed,
+      ...(resetsAt === undefined ? {} : { resetsAt }),
+    })),
+  )
+}
+
+async function usageOf($: EngineInterface, withBreakdown: boolean) {
+  if (withBreakdown) {
+    const detailed = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
+    if (detailed !== undefined) return detailed
+  }
   try {
-    const { context } = await $.session.usage()
-    await update($, contextFill, () => ({
-      tokens: context.tokens,
-      window: context.window,
-      percent: context.percent,
-    }))
+    return await $.session.usage()
   } catch {
-    return
+    return undefined
   }
 }
 
-const REMOTE_LOOK: Record<RemoteControlState, { mark: string; text: string; color?: string }> = {
-  on: { mark: '●', text: 'On', color: 'success' },
-  connecting: { mark: '◐', text: 'Connecting', color: 'warning' },
-  off: { mark: '○', text: 'Off' },
-  unavailable: { mark: '–', text: 'Not available for this session' },
-  unknown: { mark: '?', text: 'Not known: the desktop app did not answer' },
+const REMOTE_NOTE: Partial<Record<RemoteControlState, string>> = {
+  connecting: 'Connecting…',
+  unavailable: 'Not available for this session',
+  unknown: 'Not known: the desktop app did not answer',
 }
 
 async function refreshRemoteControl($: EngineInterface): Promise<void> {
@@ -657,6 +754,31 @@ function jsonOf(text: string): Record<string, unknown> | undefined {
   }
 }
 
+const LIMIT_NAMES: Record<string, string> = {
+  five_hour: '5h',
+  seven_day: 'Week',
+  spend_limit: 'Spend',
+}
+
+function labelWidth(limits: PlanLimit[]): number {
+  return Math.max(...limits.map(limit => limitName(limit.kind).length))
+}
+
+function limitName(kind: string): string {
+  return LIMIT_NAMES[kind] ?? kind.replace(/_/g, ' ')
+}
+
+export function untilReset(resetsAt: string, at: number): string {
+  const ms = Date.parse(resetsAt) - at
+  if (!Number.isFinite(ms) || ms <= 0) return 'a moment'
+  const minutes = Math.ceil(ms / 60_000)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`
+
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
+
 function fillColor(percent: number): 'success' | 'warning' | 'error' {
   if (percent >= 85) return 'error'
   if (percent >= 60) return 'warning'
@@ -666,9 +788,63 @@ function fillColor(percent: number): 'success' | 'warning' | 'error' {
 
 export function tokens(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-  if (count >= 1_000) return `${Math.round(count / 1_000)}k`
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, '')}K`
 
   return String(count)
+}
+
+function share(count: number, window: number): string {
+  return window === 0 ? '—' : `${((count / window) * 100).toFixed(1)}%`
+}
+
+function segmentsOf(
+  categories: { name: string; tokens: number; color: string; kind: string }[] | undefined,
+): ContextSegment[] | undefined {
+  if (categories === undefined) return undefined
+  const shown = categories.filter(c => c.kind !== 'deferred' && c.tokens > 0)
+  const ordered = [
+    ...shown.filter(c => c.kind === 'used'),
+    ...shown.filter(c => c.kind === 'buffer'),
+    ...shown.filter(c => c.kind === 'free'),
+  ]
+
+  return ordered.map(({ name, tokens: count, color, kind }) => ({
+    name,
+    tokens: count,
+    color,
+    kind: kind === 'used' || kind === 'buffer' ? kind : 'free',
+  }))
+}
+
+type Cell = { glyph: string; cells: number; color?: string }
+
+export function segmentCells(
+  segments: ContextSegment[],
+  percent: number,
+  window: number,
+  cells: number,
+): Cell[] {
+  const used = segments.filter(segment => segment.kind === 'used')
+  const usedTokens = used.reduce((sum, segment) => sum + segment.tokens, 0)
+  const usedCells = Math.round((Math.min(Math.max(percent, 0), 100) / 100) * cells)
+  const runs: Cell[] = []
+  let counted = 0
+  let drawn = 0
+  for (const segment of used) {
+    counted += segment.tokens
+    const edge = usedTokens === 0 ? 0 : Math.round((counted / usedTokens) * usedCells)
+    if (edge > drawn) runs.push({ glyph: '█', cells: edge - drawn, color: segment.color })
+    drawn = Math.max(drawn, edge)
+  }
+  const bufferTokens = segments
+    .filter(segment => segment.kind === 'buffer')
+    .reduce((sum, segment) => sum + segment.tokens, 0)
+  const bufferEdge = window === 0 ? drawn : Math.min(cells, drawn + Math.round((bufferTokens / window) * cells))
+  if (bufferEdge > drawn) runs.push({ glyph: '▒', cells: bufferEdge - drawn })
+  drawn = Math.max(drawn, bufferEdge)
+  if (drawn < cells) runs.push({ glyph: '░', cells: cells - drawn })
+
+  return runs
 }
 
 function spinnerAt(at: number): string {
@@ -844,6 +1020,21 @@ export function detailsOf(e: ToolCallInput): string[] {
 
       return `${key}: ${clip(flat, DETAIL_CHARS)}`
     })
+}
+
+function legendNameWidth(segments: ContextSegment[]): number {
+  return Math.max(0, ...segments.map(segment => Math.min(segment.name.length, LEGEND_NAME_MAX)))
+}
+
+const EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']
+
+export function fineBar(percent: number, cells: number): { filled: string; empty: string } {
+  const eighths = Math.round((Math.min(Math.max(percent, 0), 100) / 100) * cells * 8)
+  const whole = Math.floor(eighths / 8)
+  const part = EIGHTHS[eighths % 8] ?? ''
+  const used = whole + (part === '' ? 0 : 1)
+
+  return { filled: '█'.repeat(whole) + part, empty: '░'.repeat(cells - used) }
 }
 
 function bar(done: number, total: number, cells: number): string {
