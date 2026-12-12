@@ -44,6 +44,12 @@ export type ContextFill = {
   percent?: number
 }
 
+export type PlanLimit = {
+  kind: string
+  percentUsed: number
+  resetsAt?: string
+}
+
 export type RemoteControlState = 'on' | 'off' | 'connecting' | 'unavailable' | 'unknown'
 
 export type RemoteControl = {
@@ -65,6 +71,7 @@ declare module 'claude-code' {
       skill: Shaped<SkillRef | null>
       flippedGroups: Shaped<string[]>
       remoteControl: Shaped<RemoteControl>
+      planUsage: Shaped<PlanLimit[]>
       now: number
     }
   }
