@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { fineBar } from '../hooks/register'
+
 const PANE = {
   plugin: 'session-progress',
   component: 'Pane',
@@ -708,8 +710,8 @@ test('plan usage sits beside the context bar with how long until each window res
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Box', key: 'usage-five_hour' }))?.text).toBe('5h████░░░░░░ 43% · resets in 2h 10m')
-    expect((await ui.find({ type: 'Box', key: 'usage-seven_day' }))?.text).toBe('Week█████████░ 88% · resets in 2d 2h')
+    expect((await ui.find({ type: 'Box', key: 'usage-five_hour' }))?.text).toBe(`5h████████▌${'░'.repeat(11)} 43% · resets in 2h 10m`)
+    expect((await ui.find({ type: 'Box', key: 'usage-seven_day' }))?.text).toBe(`Week█████████████████▋${'░'.repeat(2)} 88% · resets in 2d 2h`)
     expect(JSON.stringify(await ui.drawn())).toContain('{"type":"Box","props":{"width":5},"children":[{"type":"Text","children":["5h"]}]}')
     expect(await ui.find({ type: 'Text', text: /Shown after the next reply/ })).toBeUndefined()
     await ui.unmount()
@@ -744,10 +746,19 @@ test('the context bar is split by category and its legend shows only on hover', 
     expect(JSON.stringify(await ui.drawn())).toContain('"display":"none"},"hover":{"display":"flex"}')
     const rows = await ui.findAll({ type: 'Text', text: /^■ / })
     expect(rows.map(row => row.text)).toEqual([
-      '■ Messages', '■ System tools', '■ Autocompact buff…', '■ Free space',
+      '■ Messages', '■ System tools', '■ Autocompact buffer', '■ Free space',
     ])
-    expect((await ui.find({ type: 'Text', text: /^20K / }))?.text).toBe('20K 10.0%')
+    expect(await ui.find({ type: 'Text', text: /^20K$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^10\.0%$/ })).toBeDefined()
+    expect(JSON.stringify(await ui.drawn())).toContain('{"type":"Box","props":{"width":8,"justifyContent":"flex-end"},"children":[{"type":"Text","props":{"tabular":true,"dimColor":true},"children":["20K"]}]}')
     expect(await ui.find({ type: 'Text', text: /deferred/ })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+test('usage bars fill in eighths of a cell so close percents still differ', async () => {
+  expect(fineBar(15, 20)).toEqual({ filled: '███', empty: '░'.repeat(17) })
+  expect(fineBar(22, 20)).toEqual({ filled: '████▍', empty: '░'.repeat(15) })
+  expect(fineBar(0, 20)).toEqual({ filled: '', empty: '░'.repeat(20) })
+  expect(fineBar(130, 20)).toEqual({ filled: '█'.repeat(20), empty: '' })
 })
