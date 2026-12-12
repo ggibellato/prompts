@@ -21,6 +21,8 @@ const WRAP_UP_TOOL = /(^|__)wrap_up$/
 const STOP_TOOL = /^(TaskStop|KillShell|KillBash)$/
 const RECENT_KEPT = 50
 const CONTEXT_CELLS = 30
+const LEGEND_NAME_MAX = 22
+const USAGE_CELLS = 20
 const TICK_MS = 500
 const SLOW_MS = 60_000
 const VERY_SLOW_MS = 300_000
@@ -389,14 +391,19 @@ export const register: Register = on => {
                 {fill.segments === undefined ? null : (
                   <Box flexDirection="column" display="none" hover={{ display: 'flex' }}>
                     {fill.segments.map(segment => (
-                      <Box flexDirection="row" columnGap={2}>
-                        <Text>
-                          <Text color={segment.kind === 'free' ? undefined : segment.color} dimColor={segment.kind === 'free'}>■</Text>
-                          {` ${clip(segment.name, CONTEXT_CELLS - 13)}`}
-                        </Text>
-                        <Text tabular dimColor>
-                          {`${tokens(segment.tokens)} ${share(segment.tokens, fill.window)}`}
-                        </Text>
+                      <Box flexDirection="row">
+                        <Box width={legendNameWidth(fill.segments ?? []) + 4}>
+                          <Text>
+                            <Text color={segment.kind === 'free' ? undefined : segment.color} dimColor={segment.kind === 'free'}>■</Text>
+                            {` ${clip(segment.name, LEGEND_NAME_MAX)}`}
+                          </Text>
+                        </Box>
+                        <Box width={8} justifyContent="flex-end">
+                          <Text tabular dimColor>{tokens(segment.tokens)}</Text>
+                        </Box>
+                        <Box width={7} justifyContent="flex-end">
+                          <Text tabular dimColor>{share(segment.tokens, fill.window)}</Text>
+                        </Box>
                       </Box>
                     ))}
                   </Box>
@@ -416,7 +423,8 @@ export const register: Register = on => {
                     <Text>{limitName(limit.kind)}</Text>
                   </Box>
                   <Text wrap="clip">
-                    <Text color={fillColor(limit.percentUsed)}>{bar(Math.min(limit.percentUsed, 100), 100, 10)}</Text>
+                    <Text color={fillColor(limit.percentUsed)}>{fineBar(limit.percentUsed, USAGE_CELLS).filled}</Text>
+                    <Text dimColor>{fineBar(limit.percentUsed, USAGE_CELLS).empty}</Text>
                     <Text tabular>{` ${Math.round(limit.percentUsed)}%`}</Text>
                     {limit.resetsAt === undefined ? '' : (
                       <Text dimColor>{` · resets in ${untilReset(limit.resetsAt, clockNow)}`}</Text>
@@ -990,6 +998,21 @@ export function detailsOf(e: ToolCallInput): string[] {
 
       return `${key}: ${clip(flat, DETAIL_CHARS)}`
     })
+}
+
+function legendNameWidth(segments: ContextSegment[]): number {
+  return Math.max(0, ...segments.map(segment => Math.min(segment.name.length, LEGEND_NAME_MAX)))
+}
+
+const EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']
+
+export function fineBar(percent: number, cells: number): { filled: string; empty: string } {
+  const eighths = Math.round((Math.min(Math.max(percent, 0), 100) / 100) * cells * 8)
+  const whole = Math.floor(eighths / 8)
+  const part = EIGHTHS[eighths % 8] ?? ''
+  const used = whole + (part === '' ? 0 : 1)
+
+  return { filled: '█'.repeat(whole) + part, empty: '░'.repeat(cells - used) }
 }
 
 function bar(done: number, total: number, cells: number): string {
