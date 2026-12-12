@@ -30,7 +30,11 @@ const BAND = {
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
-type Usage = { tokens?: number; percent?: number }
+type Usage = {
+  tokens?: number
+  percent?: number
+  rateLimits?: { kind: string; percentUsed: number; resetsAt?: string }[]
+}
 
 function engine(
   on: Parameters<Parameters<typeof test>[1]>[1],
@@ -44,7 +48,7 @@ function engine(
     return {
       value: {
         startedAt: 0,
-        rateLimits: [],
+        rateLimits: u.rateLimits ?? [],
         context: { tokens: u.tokens, percent: u.percent, window: 200_000 },
       },
     } as never
@@ -88,6 +92,7 @@ test('an empty session says so on every surface', async ($, on) => {
     expect(await ui.find({ type: 'Text', text: /Nothing running/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /No tool calls yet/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Measured after the next reply/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Shown after the next reply/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -667,4 +672,35 @@ test('a change made outside the pane shows once the turn ends', async ($, on) =>
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
   await ui.unmount()
+})
+
+test('plan usage sits beside the context bar with how long until each window resets', async ($, on) => {
+  const now = Date.UTC(2026, 11, 12, 10, 0)
+  let usage: Usage = {}
+  const clock = engine(on, () => usage)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await clock.set(now)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  usage = {
+    tokens: 82_400,
+    percent: 41,
+    rateLimits: [
+      { kind: 'five_hour', percentUsed: 42.5, resetsAt: new Date(now + 130 * 60_000).toISOString() },
+      { kind: 'seven_day', percentUsed: 88, resetsAt: new Date(now + 50 * 3_600_000).toISOString() },
+    ],
+  }
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.turn.complete({
+    answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't1', reason: 'answer',
+  } as never)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /^5h / }))?.text).toBe('5h ████░░░░░░ 43% · resets in 2h 10m')
+    expect((await ui.find({ type: 'Text', text: /^Week / }))?.text).toBe('Week █████████░ 88% · resets in 2d 2h')
+    expect(await ui.find({ type: 'Text', text: /Shown after the next reply/ })).toBeUndefined()
+    await ui.unmount()
+  }
 })

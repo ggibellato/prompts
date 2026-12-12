@@ -4,6 +4,7 @@ import type { EngineInterface, Register, Timer, ToolCallInput } from 'claude-cod
 import type {
   BackgroundTask,
   FinishedCall,
+  PlanLimit,
   RemoteControl,
   RemoteControlState,
   RunningCall,
@@ -67,6 +68,11 @@ const flippedGroups = atom(
   { plugin: 'session-progress', key: 'flippedGroups' } as const,
   [],
   { shape: 'groups-1' },
+)
+const planUsage = atom(
+  { plugin: 'session-progress', key: 'planUsage' } as const,
+  [],
+  { shape: 'usage-1' },
 )
 const remoteControl = atom(
   { plugin: 'session-progress', key: 'remoteControl' } as const,
@@ -283,7 +289,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
-    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill, remote] =
+    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill, remote, limits, clockNow] =
       await Promise.all([
         read($, plan),
         read($, running),
@@ -295,6 +301,8 @@ export const register: Register = on => {
         read($, now),
         read($, contextFill),
         read($, remoteControl),
+        read($, planUsage),
+        $.clock.now(),
       ])
     const open = new Set(openIds)
     const flipped = new Set(flippedIds)
@@ -346,19 +354,37 @@ export const register: Register = on => {
           )}
         </Box>
 
-        <Box flexDirection="column">
-          <Text weight="semibold">Context</Text>
-          {fill.percent === undefined || fill.tokens === undefined ? (
-            <Text dimColor>Measured after the next reply.</Text>
-          ) : (
-            <Box flexDirection="column">
+        <Box flexDirection="row" flexWrap="wrap" columnGap={4} rowGap={1}>
+          <Box flexDirection="column">
+            <Text weight="semibold">Context</Text>
+            {fill.percent === undefined || fill.tokens === undefined ? (
+              <Text dimColor>Measured after the next reply.</Text>
+            ) : (
               <Text>
                 <Text color={fillColor(fill.percent)}>{bar(fill.percent, 100, 20)}</Text>
                 <Text tabular>{` ${fill.percent}%`}</Text>
                 <Text dimColor>{` · ${tokens(fill.tokens)} of ${tokens(fill.window)}`}</Text>
               </Text>
-            </Box>
-          )}
+            )}
+          </Box>
+
+          <Box flexDirection="column">
+            <Text weight="semibold">Usage</Text>
+            {limits.length === 0 ? (
+              <Text dimColor>Shown after the next reply.</Text>
+            ) : (
+              limits.map(limit => (
+                <Text key={`usage-${limit.kind}`}>
+                  <Text>{`${limitName(limit.kind)} `}</Text>
+                  <Text color={fillColor(limit.percentUsed)}>{bar(Math.min(limit.percentUsed, 100), 100, 10)}</Text>
+                  <Text tabular>{` ${Math.round(limit.percentUsed)}%`}</Text>
+                  {limit.resetsAt === undefined ? '' : (
+                    <Text dimColor>{` · resets in ${untilReset(limit.resetsAt, clockNow)}`}</Text>
+                  )}
+                </Text>
+              ))
+            )}
+          </Box>
         </Box>
 
         <Box flexDirection="column">
@@ -559,12 +585,19 @@ function stringArgs(e: ToolCallInput): Set<string> {
 
 async function refreshContext($: EngineInterface): Promise<void> {
   try {
-    const { context } = await $.session.usage()
+    const { context, rateLimits } = await $.session.usage()
     await update($, contextFill, () => ({
       tokens: context.tokens,
       window: context.window,
       percent: context.percent,
     }))
+    await update($, planUsage, () =>
+      rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
+        kind,
+        percentUsed,
+        ...(resetsAt === undefined ? {} : { resetsAt }),
+      })),
+    )
   } catch {
     return
   }
@@ -655,6 +688,27 @@ function jsonOf(text: string): Record<string, unknown> | undefined {
   } catch {
     return undefined
   }
+}
+
+const LIMIT_NAMES: Record<string, string> = {
+  five_hour: '5h',
+  seven_day: 'Week',
+  spend_limit: 'Spend',
+}
+
+function limitName(kind: string): string {
+  return LIMIT_NAMES[kind] ?? kind.replace(/_/g, ' ')
+}
+
+export function untilReset(resetsAt: string, at: number): string {
+  const ms = Date.parse(resetsAt) - at
+  if (!Number.isFinite(ms) || ms <= 0) return 'a moment'
+  const minutes = Math.ceil(ms / 60_000)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`
+
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
 
 function fillColor(percent: number): 'success' | 'warning' | 'error' {
