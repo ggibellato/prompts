@@ -342,11 +342,11 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="column">
-          <Box flexDirection="row" justifyContent="space-between" columnGap={2}>
+        <Box flexDirection="column" width="100%">
+          <Box flexDirection="row" justifyContent="space-between" columnGap={2} width="100%">
             <Text weight="semibold">▭ Remote Control</Text>
             {remote.state === 'unavailable' || remote.state === 'unknown' || remote.isChanging ? (
-              <Text dimColor>{remote.isChanging ? '━●━' : '●━━'}</Text>
+              <Text dimColor>{remote.isChanging ? SWITCH_CHANGING : SWITCH_OFF}</Text>
             ) : (
               <Button
                 key="remote-control"
@@ -354,7 +354,7 @@ export const register: Register = on => {
                 label={remote.state === 'off' ? 'Turn Remote Control on' : 'Turn Remote Control off'}
                 onPress={() => setRemoteControl($, remote.state === 'off')}
               >
-                {remote.state === 'off' ? <Text dimColor>●━━</Text> : <Text color="success">━━●</Text>}
+                {remote.state === 'off' ? <Text dimColor>{SWITCH_OFF}</Text> : <Text color="success">{SWITCH_ON}</Text>}
               </Button>
             )}
           </Box>
@@ -653,6 +653,10 @@ async function refreshContext($: EngineInterface): Promise<void> {
     return
   }
 }
+
+const SWITCH_ON = '────●'
+const SWITCH_OFF = '●────'
+const SWITCH_CHANGING = '──●──'
 
 const REMOTE_NOTE: Partial<Record<RemoteControlState, string>> = {
   connecting: 'Connecting…',
