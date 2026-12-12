@@ -633,10 +633,12 @@ test('the pane shows Remote Control and a button turns it off and on', async ($,
   const toggle = async () => (await ui.find({ type: 'Button', key: 'remote-control' }))?.props.label
   expect(await ui.find({ type: 'Text', text: /Remote Control/ })).toBeDefined()
   expect(await toggle()).toBe('Turn Remote Control off')
+  expect((await ui.find({ type: 'Button', key: 'remote-control' }))?.text).toBe('[✓] Remote Control')
 
   await ui.press({ key: 'remote-control' })
   expect(app.changes).toEqual([{ session_id: 'self', enabled: false }])
   expect(await toggle()).toBe('Turn Remote Control on')
+  expect((await ui.find({ type: 'Button', key: 'remote-control' }))?.text).toBe('[ ] Remote Control')
 
   await ui.press({ key: 'remote-control' })
   expect(app.changes.at(-1)).toEqual({ session_id: 'self', enabled: true })
