@@ -1,7 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer, ToolCallInput } from 'claude-code'
 
-import type { BackgroundTask, FinishedCall, RunningCall, SkillRef, Step, StepStatus } from '../types'
+import type {
+  BackgroundTask,
+  FinishedCall,
+  RemoteControl,
+  RemoteControlState,
+  RunningCall,
+  SkillRef,
+  Step,
+  StepStatus,
+} from '../types'
 
 const PANE = 'progress'
 const TITLE = '🏃 Progress'
@@ -12,6 +21,10 @@ const RECENT_KEPT = 50
 const TICK_MS = 500
 const SLOW_MS = 60_000
 const VERY_SLOW_MS = 300_000
+const SESSIONS_SERVER = 'ccd_session_mgmt'
+const REMOTE_CONTROL_TOOL = /(^|__)set_remote_control$/
+const CONNECTING_POLL_MS = 2_000
+const CONNECTING_POLLS = 15
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
 const plan = atom({ plugin: 'session-progress', key: 'plan' } as const, [], {
@@ -55,9 +68,15 @@ const flippedGroups = atom(
   [],
   { shape: 'groups-1' },
 )
+const remoteControl = atom(
+  { plugin: 'session-progress', key: 'remoteControl' } as const,
+  { state: 'unknown', isChanging: false } as RemoteControl,
+  { shape: 'remote-1' },
+)
 const now = atom({ plugin: 'session-progress', key: 'now' } as const, 0)
 
 let ticker: Timer | undefined
+let connectingPoll: Timer | undefined
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -68,6 +87,7 @@ export const register: Register = on => {
     const started = await next(e)
     await $.ui.open({ id: PANE, title: TITLE })
     await refreshContext($)
+    await refreshRemoteControl($)
 
     return started
   })
@@ -160,6 +180,7 @@ export const register: Register = on => {
       alertWhenDone($, done)
       if (left.length === 0 && (await read($, background)).length === 0) stopTicker()
       if (!call.isAgent) await refreshContext($)
+      if (REMOTE_CONTROL_TOOL.test(e.tool)) await refreshRemoteControl($)
     }
   }).catch(($, e, next) => next(e))
 
@@ -185,6 +206,7 @@ export const register: Register = on => {
     if (e.agentId !== undefined) return ran
     await update($, activeSkill, () => null)
     await refreshContext($)
+    await refreshRemoteControl($)
     const count = await read($, turnCount)
     if (count.calls === 0) return ran
 
@@ -261,7 +283,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
-    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill] =
+    const [steps, calls, tasks, finished, openIds, flippedIds, current, at, fill, remote] =
       await Promise.all([
         read($, plan),
         read($, running),
@@ -272,6 +294,7 @@ export const register: Register = on => {
         read($, activeSkill),
         read($, now),
         read($, contextFill),
+        read($, remoteControl),
       ])
     const open = new Set(openIds)
     const flipped = new Set(flippedIds)
@@ -307,6 +330,22 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
+        <Box flexDirection="column">
+          <Text weight="semibold">Remote Control</Text>
+          <Text>
+            <Text color={REMOTE_LOOK[remote.state].color} dimColor={REMOTE_LOOK[remote.state].color === undefined}>
+              {REMOTE_LOOK[remote.state].mark}
+            </Text>
+            {` ${remote.isChanging ? 'Changing…' : REMOTE_LOOK[remote.state].text}`}
+          </Text>
+          {remote.error ? <Text color="error">{clip(remote.error, width)}</Text> : null}
+          {remote.state === 'unavailable' || remote.state === 'unknown' || remote.isChanging ? null : (
+            <Button key="remote-control" onPress={() => setRemoteControl($, remote.state === 'off')}>
+              {remote.state === 'off' ? 'Turn on' : 'Turn off'}
+            </Button>
+          )}
+        </Box>
+
         <Box flexDirection="column">
           <Text weight="semibold">Context</Text>
           {fill.percent === undefined || fill.tokens === undefined ? (
@@ -528,6 +567,93 @@ async function refreshContext($: EngineInterface): Promise<void> {
     }))
   } catch {
     return
+  }
+}
+
+const REMOTE_LOOK: Record<RemoteControlState, { mark: string; text: string; color?: string }> = {
+  on: { mark: '●', text: 'On', color: 'success' },
+  connecting: { mark: '◐', text: 'Connecting', color: 'warning' },
+  off: { mark: '○', text: 'Off' },
+  unavailable: { mark: '–', text: 'Not available for this session' },
+  unknown: { mark: '?', text: 'Not known: the desktop app did not answer' },
+}
+
+async function refreshRemoteControl($: EngineInterface): Promise<void> {
+  let state: RemoteControlState = 'unknown'
+  try {
+    const found = await $.mcp.call(SESSIONS_SERVER, 'get_session', { session_id: 'self' })
+    if (!found.isError) state = remoteStateOf(textOf(found.content))
+  } catch {
+    state = 'unknown'
+  }
+  const settled = await update($, remoteControl, rc =>
+    rc.isChanging ? rc : { state, isChanging: false },
+  )
+  if (settled.state === 'connecting') pollWhileConnecting($)
+}
+
+export async function setRemoteControl($: EngineInterface, enabled: boolean): Promise<void> {
+  await update($, remoteControl, rc => ({ state: rc.state, isChanging: true }))
+  let error: string | undefined
+  try {
+    const changed = await $.mcp.call(SESSIONS_SERVER, 'set_remote_control', {
+      session_id: 'self',
+      enabled,
+    })
+    if (changed.isError) error = textOf(changed.content) || 'The desktop app refused the change.'
+  } catch (thrown) {
+    error = thrown instanceof Error ? thrown.message : 'The desktop app could not be reached.'
+  }
+  await update($, remoteControl, rc => ({ state: rc.state, isChanging: false }))
+  await refreshRemoteControl($)
+  if (error !== undefined) {
+    await update($, remoteControl, rc => ({ ...rc, error: error.replace(/\s+/g, ' ').trim() }))
+  }
+}
+
+function pollWhileConnecting($: EngineInterface): void {
+  if (connectingPoll) return
+  let polls = 0
+  connectingPoll = $.clock.every(CONNECTING_POLL_MS, () => {
+    polls += 1
+    void read($, remoteControl).then(rc => {
+      if (rc.state !== 'connecting' || polls > CONNECTING_POLLS) {
+        connectingPoll?.cancel()
+        connectingPoll = undefined
+        return
+      }
+      return refreshRemoteControl($)
+    })
+  })
+}
+
+function textOf(content: { type: string; text?: string }[]): string {
+  return content
+    .map(block => block.text ?? '')
+    .join('\n')
+    .trim()
+}
+
+export function remoteStateOf(text: string): RemoteControlState {
+  const fields = jsonOf(text)
+  const named = fields?.remoteControlState ?? fields?.state
+  if (named === 'on' || named === 'off' || named === 'connecting' || named === 'unavailable') {
+    return named
+  }
+  if (typeof fields?.remoteControlActive === 'boolean') {
+    return fields.remoteControlActive ? 'on' : 'off'
+  }
+
+  return 'unknown'
+}
+
+function jsonOf(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text)
+
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
   }
 }
 

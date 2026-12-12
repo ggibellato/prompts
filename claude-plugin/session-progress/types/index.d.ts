@@ -44,6 +44,14 @@ export type ContextFill = {
   percent?: number
 }
 
+export type RemoteControlState = 'on' | 'off' | 'connecting' | 'unavailable' | 'unknown'
+
+export type RemoteControl = {
+  state: RemoteControlState
+  isChanging: boolean
+  error?: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'session-progress': {
@@ -56,6 +64,7 @@ declare module 'claude-code' {
       background: Shaped<BackgroundTask[]>
       skill: Shaped<SkillRef | null>
       flippedGroups: Shaped<string[]>
+      remoteControl: Shaped<RemoteControl>
       now: number
     }
   }

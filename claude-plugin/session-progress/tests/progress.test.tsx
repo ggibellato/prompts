@@ -588,3 +588,83 @@ test('a refused task-list update leaves the plan as it was', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /Write the change/ }))?.text).toBe('○ Write the change')
   await ui.unmount()
 })
+
+function desktopApp(on: Parameters<Parameters<typeof test>[1]>[1], initial: string) {
+  let state = initial
+  const changes: unknown[] = []
+  on('mcp.call', (_, e) => {
+    if (e.tool === 'set_remote_control') {
+      changes.push(e.args)
+      state = e.args.enabled === true ? 'on' : 'off'
+
+      return { value: { content: [{ type: 'text', text: JSON.stringify({ state }) }], isError: false } }
+    }
+
+    return {
+      value: { content: [{ type: 'text', text: JSON.stringify({ remoteControlState: state }) }], isError: false },
+    }
+  })
+
+  return { changes, set: (next: string) => (state = next) }
+}
+
+test('the pane shows Remote Control and a button turns it off and on', async ($, on) => {
+  engine(on)
+  const app = desktopApp(on, 'on')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+
+  await ui.press({ key: 'remote-control' })
+  expect(app.changes).toEqual([{ session_id: 'self', enabled: false }])
+  expect((await ui.find({ type: 'Text', text: /^○ / }))?.text).toBe('○ Off')
+  expect((await ui.find({ type: 'Button', text: /Turn/ }))?.text).toBe('Turn on')
+
+  await ui.press({ key: 'remote-control' })
+  expect(app.changes.at(-1)).toEqual({ session_id: 'self', enabled: true })
+  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+  await ui.unmount()
+})
+
+test('without the desktop app the state is unknown and there is no button', async ($, on) => {
+  engine(on)
+  on('mcp.call', () => {
+    throw new Error('no such server')
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /Not known/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: /Turn/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a session the app cannot bridge says so and offers no button', async ($, on) => {
+  engine(on)
+  desktopApp(on, 'unavailable')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Not available for this session/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: /Turn/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a change made outside the pane shows once the turn ends', async ($, on) => {
+  engine(on)
+  const app = desktopApp(on, 'off')
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  app.set('on')
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.turn.complete({
+    answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't1', reason: 'answer',
+  } as never)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+  await ui.unmount()
+})
