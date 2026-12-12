@@ -50,6 +50,7 @@ export type ContextFill = {
   window: number
   percent?: number
   segments?: ContextSegment[]
+  segmentWindow?: number
 }
 
 export type PlanLimit = {

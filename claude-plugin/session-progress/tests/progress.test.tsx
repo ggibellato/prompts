@@ -37,16 +37,20 @@ type Usage = {
   percent?: number
   rateLimits?: { kind: string; percentUsed: number; resetsAt?: string }[]
   categories?: { name: string; tokens: number; color: string; kind: string; isDeferred: boolean }[]
+  rawMaxTokens?: number
+  failsBreakdown?: boolean
 }
 
 function engine(
   on: Parameters<Parameters<typeof test>[1]>[1],
-  usage: () => Usage = () => ({}),
+  usage: (args: { breakdown?: string }) => Usage = () => ({}),
   opened: string[] = [],
 ) {
   const clock = mock.clock(on, { now: 1_000_000 })
-  on('session.usage', () => {
-    const u = usage()
+  on('session.usage', (_, e) => {
+    const args = (e ?? {}) as { breakdown?: string }
+    const u = usage(args)
+    if (u.failsBreakdown && args.breakdown !== undefined) throw new Error('no breakdown here')
 
     return {
       value: {
@@ -56,7 +60,9 @@ function engine(
           tokens: u.tokens,
           percent: u.percent,
           window: 200_000,
-          ...(u.categories ? { breakdown: { categories: u.categories } } : {}),
+          ...(u.categories && args.breakdown !== undefined
+            ? { breakdown: { categories: u.categories, ...(u.rawMaxTokens ? { rawMaxTokens: u.rawMaxTokens } : {}) } }
+            : {}),
         },
       },
     } as never
@@ -720,27 +726,38 @@ test('plan usage sits beside the context bar with how long until each window res
   }
 })
 
+const CATEGORIES = [
+  { name: 'Messages', tokens: 20_000, color: 'suggestion', kind: 'used', isDeferred: false },
+  { name: 'Free space', tokens: 137_000, color: 'inactive', kind: 'free', isDeferred: false },
+  { name: 'System tools', tokens: 10_000, color: 'warning', kind: 'used', isDeferred: false },
+  { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', kind: 'buffer', isDeferred: false },
+  { name: 'MCP tools (deferred)', tokens: 5_000, color: 'inactive', kind: 'deferred', isDeferred: true },
+]
+
+function turnHooks(on: Parameters<Parameters<typeof test>[1]>[1]) {
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+}
+
+async function endTurn($: Parameters<Parameters<typeof test>[1]>[0]) {
+  await $.turn.start({ text: 'go', turnId: 't1' })
+  await $.turn.complete({
+    answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't1', reason: 'answer',
+  } as never)
+}
+
 test('the context bar is split by category and its legend shows only on hover', async ($, on) => {
   let usage: Usage = {}
   engine(on, () => usage)
+  turnHooks(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  usage = {
-    tokens: 30_000,
-    percent: 15,
-    categories: [
-      { name: 'Messages', tokens: 20_000, color: 'suggestion', kind: 'used', isDeferred: false },
-      { name: 'Free space', tokens: 137_000, color: 'inactive', kind: 'free', isDeferred: false },
-      { name: 'System tools', tokens: 10_000, color: 'warning', kind: 'used', isDeferred: false },
-      { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', kind: 'buffer', isDeferred: false },
-      { name: 'MCP tools (deferred)', tokens: 5_000, color: 'inactive', kind: 'deferred', isDeferred: true },
-    ],
-  }
-  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  usage = { tokens: 30_000, percent: 15, categories: CATEGORIES }
+  await endTurn($)
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████▒▒▒▒${'░'.repeat(21)}`)
+    expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████▒▒▒▒▒${'░'.repeat(20)}`)
     expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('15% used')
 
     const hidden = (await ui.findAll({ type: 'Box' })).filter(box => box.props.display === 'none')
@@ -763,4 +780,54 @@ test('usage bars fill in eighths of a cell so close percents still differ', asyn
   expect(fineBar(22, 20)).toEqual({ filled: '████▍', empty: '░'.repeat(15) })
   expect(fineBar(0, 20)).toEqual({ filled: '', empty: '░'.repeat(20) })
   expect(fineBar(130, 20)).toEqual({ filled: '█'.repeat(20), empty: '' })
+})
+
+test('the coloured part of the bar always matches the percent used', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  turnHooks(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  usage = { tokens: 60_000, percent: 30, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  await endTurn($)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████████▒▒${'░'.repeat(19)}`)
+  expect(await ui.find({ type: 'Text', text: /^5\.0%$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a tool call reads plain usage, and only session start and turn end ask for the breakdown', async ($, on) => {
+  const asked: (string | undefined)[] = []
+  engine(on, args => {
+    asked.push(args.breakdown)
+
+    return { tokens: 30_000, percent: 15, categories: CATEGORIES }
+  })
+  turnHooks(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  await endTurn($)
+
+  expect(asked).toEqual(['summary', undefined, 'summary'])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████▒▒▒▒▒${'░'.repeat(20)}`)
+  await ui.unmount()
+})
+
+test('when the breakdown fails, context and usage still come from the plain read', async ($, on) => {
+  engine(on, () => ({
+    tokens: 82_400,
+    percent: 41,
+    categories: CATEGORIES,
+    failsBreakdown: true,
+    rateLimits: [{ kind: 'five_hour', percentUsed: 10 }],
+  }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('41% used')
+  expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`${'█'.repeat(12)}${'░'.repeat(18)}`)
+  expect(await ui.find({ type: 'Box', key: 'usage-five_hour' })).toBeDefined()
+  await ui.unmount()
 })

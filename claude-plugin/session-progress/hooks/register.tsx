@@ -96,7 +96,7 @@ export const register: Register = on => {
     })
     const started = await next(e)
     await $.ui.open({ id: PANE, title: TITLE })
-    await refreshContext($)
+    await refreshContext($, true)
     await refreshRemoteControl($)
 
     return started
@@ -215,7 +215,7 @@ export const register: Register = on => {
     const ran = await next(e)
     if (e.agentId !== undefined) return ran
     await update($, activeSkill, () => null)
-    await refreshContext($)
+    await refreshContext($, true)
     await refreshRemoteControl($)
     const count = await read($, turnCount)
     if (count.calls === 0) return ran
@@ -382,7 +382,7 @@ export const register: Register = on => {
                   </Text>
                 ) : (
                   <Text wrap="clip">
-                    {segmentCells(fill.segments, fill.window, CONTEXT_CELLS).map(cell => (
+                    {segmentCells(fill.segments, fill.percent, fill.segmentWindow ?? fill.window, CONTEXT_CELLS).map(cell => (
                       <Text color={cell.color} dimColor={cell.color === undefined}>
                         {cell.glyph.repeat(cell.cells)}
                       </Text>
@@ -403,7 +403,7 @@ export const register: Register = on => {
                           <Text tabular dimColor>{tokens(segment.tokens)}</Text>
                         </Box>
                         <Box width={7} justifyContent="flex-end">
-                          <Text tabular dimColor>{share(segment.tokens, fill.window)}</Text>
+                          <Text tabular dimColor>{share(segment.tokens, fill.segmentWindow ?? fill.window)}</Text>
                         </Box>
                       </Box>
                     ))}
@@ -633,25 +633,39 @@ function stringArgs(e: ToolCallInput): Set<string> {
   )
 }
 
-async function refreshContext($: EngineInterface): Promise<void> {
+async function refreshContext($: EngineInterface, withBreakdown = false): Promise<void> {
+  const usage = await usageOf($, withBreakdown)
+  if (usage === undefined) return
+  const { context, rateLimits } = usage
+  const segments = segmentsOf(context.breakdown?.categories)
+  await update($, contextFill, previous => ({
+    tokens: context.tokens,
+    window: context.window,
+    percent: context.percent,
+    ...(segments !== undefined
+      ? { segments, segmentWindow: context.breakdown?.rawMaxTokens ?? context.window }
+      : previous.segments !== undefined
+        ? { segments: previous.segments, segmentWindow: previous.segmentWindow ?? context.window }
+        : {}),
+  }))
+  await update($, planUsage, () =>
+    rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
+      kind,
+      percentUsed,
+      ...(resetsAt === undefined ? {} : { resetsAt }),
+    })),
+  )
+}
+
+async function usageOf($: EngineInterface, withBreakdown: boolean) {
+  if (withBreakdown) {
+    const detailed = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
+    if (detailed !== undefined) return detailed
+  }
   try {
-    const { context, rateLimits } = await $.session.usage({ breakdown: 'summary' })
-    const segments = segmentsOf(context.breakdown?.categories)
-    await update($, contextFill, () => ({
-      tokens: context.tokens,
-      window: context.window,
-      percent: context.percent,
-      ...(segments === undefined ? {} : { segments }),
-    }))
-    await update($, planUsage, () =>
-      rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
-        kind,
-        percentUsed,
-        ...(resetsAt === undefined ? {} : { resetsAt }),
-      })),
-    )
+    return await $.session.usage()
   } catch {
-    return
+    return undefined
   }
 }
 
@@ -804,23 +818,30 @@ function segmentsOf(
 
 type Cell = { glyph: string; cells: number; color?: string }
 
-export function segmentCells(segments: ContextSegment[], window: number, cells: number): Cell[] {
+export function segmentCells(
+  segments: ContextSegment[],
+  percent: number,
+  window: number,
+  cells: number,
+): Cell[] {
+  const used = segments.filter(segment => segment.kind === 'used')
+  const usedTokens = used.reduce((sum, segment) => sum + segment.tokens, 0)
+  const usedCells = Math.round((Math.min(Math.max(percent, 0), 100) / 100) * cells)
   const runs: Cell[] = []
   let counted = 0
   let drawn = 0
-  for (const segment of segments) {
-    if (segment.kind === 'free') continue
+  for (const segment of used) {
     counted += segment.tokens
-    const edge = window === 0 ? 0 : Math.min(cells, Math.round((counted / window) * cells))
-    const width = edge - drawn
-    if (width <= 0) continue
-    runs.push(
-      segment.kind === 'buffer'
-        ? { glyph: '▒', cells: width }
-        : { glyph: '█', cells: width, color: segment.color },
-    )
-    drawn = edge
+    const edge = usedTokens === 0 ? 0 : Math.round((counted / usedTokens) * usedCells)
+    if (edge > drawn) runs.push({ glyph: '█', cells: edge - drawn, color: segment.color })
+    drawn = Math.max(drawn, edge)
   }
+  const bufferTokens = segments
+    .filter(segment => segment.kind === 'buffer')
+    .reduce((sum, segment) => sum + segment.tokens, 0)
+  const bufferEdge = window === 0 ? drawn : Math.min(cells, drawn + Math.round((bufferTokens / window) * cells))
+  if (bufferEdge > drawn) runs.push({ glyph: '▒', cells: bufferEdge - drawn })
+  drawn = Math.max(drawn, bufferEdge)
   if (drawn < cells) runs.push({ glyph: '░', cells: cells - drawn })
 
   return runs
