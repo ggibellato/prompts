@@ -333,6 +333,13 @@ export const register: Register = on => {
           )}
         </Box>
       ) : null
+    const remoteSwitch = (position: keyof typeof SWITCH_KNOB) => (
+      <Text size="heading">
+        <Text color={SWITCH_TRACK[position]}>◖</Text>
+        <Text backgroundColor={SWITCH_TRACK[position]} color="#ffffff">{SWITCH_KNOB[position]}</Text>
+        <Text color={SWITCH_TRACK[position]}>◗</Text>
+      </Text>
+    )
     const width = Math.max(20, e.props.bodyColumns ?? 40)
     const doneCount = steps.filter(s => s.status === 'completed').length
     const room = Math.max(
@@ -342,11 +349,11 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="column" width="100%">
-          <Box flexDirection="row" justifyContent="space-between" columnGap={2} width="100%">
+        <Box flexDirection="column">
+          <Box flexDirection="row" alignItems="center" columnGap={3}>
             <Text weight="semibold">▭ Remote Control</Text>
             {remote.state === 'unavailable' || remote.state === 'unknown' || remote.isChanging ? (
-              <Text dimColor>{remote.isChanging ? SWITCH_CHANGING : SWITCH_OFF}</Text>
+              remoteSwitch(remote.isChanging ? 'changing' : 'off')
             ) : (
               <Button
                 key="remote-control"
@@ -354,7 +361,7 @@ export const register: Register = on => {
                 label={remote.state === 'off' ? 'Turn Remote Control on' : 'Turn Remote Control off'}
                 onPress={() => setRemoteControl($, remote.state === 'off')}
               >
-                {remote.state === 'off' ? <Text dimColor>{SWITCH_OFF}</Text> : <Text color="success">{SWITCH_ON}</Text>}
+                {remoteSwitch(remote.state === 'off' ? 'off' : 'on')}
               </Button>
             )}
           </Box>
@@ -654,9 +661,8 @@ async function refreshContext($: EngineInterface): Promise<void> {
   }
 }
 
-const SWITCH_ON = '────●'
-const SWITCH_OFF = '●────'
-const SWITCH_CHANGING = '──●──'
+const SWITCH_TRACK = { on: 'suggestion', off: 'inactive', changing: 'inactive' } as const
+const SWITCH_KNOB = { on: '  ●', off: '●  ', changing: ' ● ' } as const
 
 const REMOTE_NOTE: Partial<Record<RemoteControlState, string>> = {
   connecting: 'Connecting…',
