@@ -38,10 +38,18 @@ export type BackgroundTask = {
 
 export type TurnCount = { calls: number; failures: number }
 
+export type ContextSegment = {
+  name: string
+  tokens: number
+  color: string
+  kind: 'used' | 'buffer' | 'free'
+}
+
 export type ContextFill = {
   tokens?: number
   window: number
   percent?: number
+  segments?: ContextSegment[]
 }
 
 export type PlanLimit = {

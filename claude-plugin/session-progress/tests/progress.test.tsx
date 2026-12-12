@@ -34,6 +34,7 @@ type Usage = {
   tokens?: number
   percent?: number
   rateLimits?: { kind: string; percentUsed: number; resetsAt?: string }[]
+  categories?: { name: string; tokens: number; color: string; kind: string; isDeferred: boolean }[]
 }
 
 function engine(
@@ -49,7 +50,12 @@ function engine(
       value: {
         startedAt: 0,
         rateLimits: u.rateLimits ?? [],
-        context: { tokens: u.tokens, percent: u.percent, window: 200_000 },
+        context: {
+          tokens: u.tokens,
+          percent: u.percent,
+          window: 200_000,
+          ...(u.categories ? { breakdown: { categories: u.categories } } : {}),
+        },
       },
     } as never
   })
@@ -112,7 +118,9 @@ test('the pane shows how full the context is as one bar', async ($, on) => {
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /41%/ }))?.text).toBe('████████░░░░░░░░░░░░ 41% · 82k of 200k')
+    expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('41% used')
+    expect((await ui.find({ type: 'Text', text: / \/ / }))?.text).toBe('82.4K / 200K')
+    expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`${'█'.repeat(12)}${'░'.repeat(18)}`)
     expect(await ui.find({ type: 'Text', text: /■/ })).toBeUndefined()
     await ui.unmount()
   }
@@ -120,7 +128,8 @@ test('the pane shows how full the context is as one bar', async ($, on) => {
   usage = { tokens: 120_000, percent: 60 }
   await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /60%/ }))?.text).toBe('████████████░░░░░░░░ 60% · 120k of 200k')
+  expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('60% used')
+  expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`${'█'.repeat(18)}${'░'.repeat(12)}`)
   await ui.unmount()
 })
 
@@ -619,16 +628,17 @@ test('the pane shows Remote Control and a button turns it off and on', async ($,
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+  const toggle = async () => (await ui.find({ type: 'Button', key: 'remote-control' }))?.props.label
+  expect(await ui.find({ type: 'Text', text: /Remote Control/ })).toBeDefined()
+  expect(await toggle()).toBe('Turn Remote Control off')
 
   await ui.press({ key: 'remote-control' })
   expect(app.changes).toEqual([{ session_id: 'self', enabled: false }])
-  expect((await ui.find({ type: 'Text', text: /^○ / }))?.text).toBe('○ Off')
-  expect((await ui.find({ type: 'Button', text: /Turn/ }))?.text).toBe('Turn on')
+  expect(await toggle()).toBe('Turn Remote Control on')
 
   await ui.press({ key: 'remote-control' })
   expect(app.changes.at(-1)).toEqual({ session_id: 'self', enabled: true })
-  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+  expect(await toggle()).toBe('Turn Remote Control off')
   await ui.unmount()
 })
 
@@ -641,7 +651,7 @@ test('without the desktop app the state is unknown and there is no button', asyn
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /Not known/ })).toBeDefined()
-  expect(await ui.find({ type: 'Button', text: /Turn/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'remote-control' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -652,7 +662,7 @@ test('a session the app cannot bridge says so and offers no button', async ($, o
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /Not available for this session/ })).toBeDefined()
-  expect(await ui.find({ type: 'Button', text: /Turn/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'remote-control' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -670,7 +680,7 @@ test('a change made outside the pane shows once the turn ends', async ($, on) =>
   } as never)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /^● / }))?.text).toBe('● On')
+  expect((await ui.find({ type: 'Button', key: 'remote-control' }))?.props.label).toBe('Turn Remote Control off')
   await ui.unmount()
 })
 
@@ -698,9 +708,46 @@ test('plan usage sits beside the context bar with how long until each window res
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /^5h / }))?.text).toBe('5h ████░░░░░░ 43% · resets in 2h 10m')
-    expect((await ui.find({ type: 'Text', text: /^Week / }))?.text).toBe('Week █████████░ 88% · resets in 2d 2h')
+    expect((await ui.find({ type: 'Box', key: 'usage-five_hour' }))?.text).toBe('5h████░░░░░░ 43% · resets in 2h 10m')
+    expect((await ui.find({ type: 'Box', key: 'usage-seven_day' }))?.text).toBe('Week█████████░ 88% · resets in 2d 2h')
+    expect(JSON.stringify(await ui.drawn())).toContain('{"type":"Box","props":{"width":5},"children":[{"type":"Text","children":["5h"]}]}')
     expect(await ui.find({ type: 'Text', text: /Shown after the next reply/ })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('the context bar is split by category and its legend shows only on hover', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  usage = {
+    tokens: 30_000,
+    percent: 15,
+    categories: [
+      { name: 'Messages', tokens: 20_000, color: 'suggestion', kind: 'used', isDeferred: false },
+      { name: 'Free space', tokens: 137_000, color: 'inactive', kind: 'free', isDeferred: false },
+      { name: 'System tools', tokens: 10_000, color: 'warning', kind: 'used', isDeferred: false },
+      { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', kind: 'buffer', isDeferred: false },
+      { name: 'MCP tools (deferred)', tokens: 5_000, color: 'inactive', kind: 'deferred', isDeferred: true },
+    ],
+  }
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████▒▒▒▒${'░'.repeat(21)}`)
+    expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('15% used')
+
+    const hidden = (await ui.findAll({ type: 'Box' })).filter(box => box.props.display === 'none')
+    expect(hidden).toHaveLength(1)
+    expect(JSON.stringify(await ui.drawn())).toContain('"display":"none"},"hover":{"display":"flex"}')
+    const rows = await ui.findAll({ type: 'Text', text: /^■ / })
+    expect(rows.map(row => row.text)).toEqual([
+      '■ Messages', '■ System tools', '■ Autocompact buff…', '■ Free space',
+    ])
+    expect((await ui.find({ type: 'Text', text: /^20K / }))?.text).toBe('20K 10.0%')
+    expect(await ui.find({ type: 'Text', text: /deferred/ })).toBeUndefined()
     await ui.unmount()
   }
 })
