@@ -35,6 +35,7 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 type Usage = {
   tokens?: number
   percent?: number
+  window?: number
   rateLimits?: { kind: string; percentUsed: number; resetsAt?: string }[]
   categories?: { name: string; tokens: number; color: string; kind: string; isDeferred: boolean }[]
   rawMaxTokens?: number
@@ -59,7 +60,7 @@ function engine(
         context: {
           tokens: u.tokens,
           percent: u.percent,
-          window: 200_000,
+          window: u.window ?? 200_000,
           ...(u.categories && args.breakdown !== undefined
             ? { breakdown: { categories: u.categories, ...(u.rawMaxTokens ? { rawMaxTokens: u.rawMaxTokens } : {}) } }
             : {}),
@@ -788,12 +789,73 @@ test('the coloured part of the bar always matches the percent used', async ($, o
   turnHooks(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  usage = { tokens: 60_000, percent: 30, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  usage = { tokens: 120_000, percent: 12, window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 400_000 }
   await endTurn($)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /^█/ }))?.text).toBe(`█████████▒▒${'░'.repeat(19)}`)
   expect(await ui.find({ type: 'Text', text: /^5\.0%$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the percent used is measured against the auto-compact window, not the model maximum', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  turnHooks(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  usage = { tokens: 176_300, percent: 18, window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  await endTurn($)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('44% used')
+    expect((await ui.find({ type: 'Text', text: / \/ / }))?.text).toBe('176.3K / 400K')
+    await ui.unmount()
+  }
+
+  usage = { tokens: 200_000, percent: 20, window: 1_000_000 }
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  const afterCall = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await afterCall.find({ type: 'Text', text: /% used/ }))?.text).toBe('50% used')
+  expect((await afterCall.find({ type: 'Text', text: / \/ / }))?.text).toBe('200K / 400K')
+  await afterCall.unmount()
+
+  usage = { tokens: 300_000, percent: 30, window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 1_000_000 }
+  await endTurn($)
+  const raised = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await raised.find({ type: 'Text', text: /% used/ }))?.text).toBe('30% used')
+  expect((await raised.find({ type: 'Text', text: / \/ / }))?.text).toBe('300K / 1M')
+  await raised.unmount()
+})
+
+test('a switch to a model smaller than the known auto-compact window uses the model window', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  turnHooks(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  usage = { tokens: 100_000, percent: 10, window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  await endTurn($)
+
+  usage = { tokens: 100_000, percent: 50, window: 200_000 }
+  await $.tool.call({ tool: 'Bash', command: 'ls', description: 'List files' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /% used/ }))?.text).toBe('50% used')
+  expect((await ui.find({ type: 'Text', text: / \/ / }))?.text).toBe('100K / 200K')
+  await ui.unmount()
+})
+
+test('a compacted context with no reply yet says it is not measured', async ($, on) => {
+  let usage: Usage = {}
+  engine(on, () => usage)
+  turnHooks(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  usage = { tokens: 176_300, percent: 18, window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  await endTurn($)
+
+  usage = { window: 1_000_000, categories: CATEGORIES, rawMaxTokens: 400_000 }
+  await endTurn($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Measured after the next reply/ })).toBeDefined()
   await ui.unmount()
 })
 
