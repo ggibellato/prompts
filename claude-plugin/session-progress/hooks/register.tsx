@@ -56,7 +56,7 @@ const turnCount = atom(
 const contextFill = atom(
   { plugin: 'session-progress', key: 'context' } as const,
   { window: 0 },
-  { shape: 'context-2' },
+  { shape: 'context-3' },
 )
 const background = atom(
   { plugin: 'session-progress', key: 'background' } as const,
@@ -382,7 +382,7 @@ export const register: Register = on => {
                   </Text>
                 ) : (
                   <Text wrap="clip">
-                    {segmentCells(fill.segments, fill.percent, fill.segmentWindow ?? fill.window, CONTEXT_CELLS).map(cell => (
+                    {segmentCells(fill.segments, fill.percent, fill.window, CONTEXT_CELLS).map(cell => (
                       <Text color={cell.color} dimColor={cell.color === undefined}>
                         {cell.glyph.repeat(cell.cells)}
                       </Text>
@@ -403,7 +403,7 @@ export const register: Register = on => {
                           <Text tabular dimColor>{tokens(segment.tokens)}</Text>
                         </Box>
                         <Box width={7} justifyContent="flex-end">
-                          <Text tabular dimColor>{share(segment.tokens, fill.segmentWindow ?? fill.window)}</Text>
+                          <Text tabular dimColor>{share(segment.tokens, fill.window)}</Text>
                         </Box>
                       </Box>
                     ))}
@@ -638,16 +638,19 @@ async function refreshContext($: EngineInterface, withBreakdown = false): Promis
   if (usage === undefined) return
   const { context, rateLimits } = usage
   const segments = segmentsOf(context.breakdown?.categories)
-  await update($, contextFill, previous => ({
-    tokens: context.tokens,
-    window: context.window,
-    percent: context.percent,
-    ...(segments !== undefined
-      ? { segments, segmentWindow: context.breakdown?.rawMaxTokens ?? context.window }
-      : previous.segments !== undefined
-        ? { segments: previous.segments, segmentWindow: previous.segmentWindow ?? context.window }
-        : {}),
-  }))
+  await update($, contextFill, previous => {
+    const compactWindow = context.breakdown?.rawMaxTokens ?? previous.compactWindow
+    const window = Math.min(compactWindow ?? context.window, context.window)
+    const shownSegments = segments ?? previous.segments
+
+    return {
+      tokens: context.tokens,
+      window,
+      percent: context.tokens === undefined ? undefined : Math.round((context.tokens / window) * 100),
+      ...(compactWindow === undefined ? {} : { compactWindow }),
+      ...(shownSegments === undefined ? {} : { segments: shownSegments }),
+    }
+  })
   await update($, planUsage, () =>
     rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
       kind,
